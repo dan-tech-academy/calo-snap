@@ -97,6 +97,14 @@ class DiaryStore extends ChangeNotifier {
     }
 
     if (!cloudEnabled) return;
+    if (_profile == null) {
+      await _connectIfConfigured();
+    } else {
+      unawaited(_connectIfConfigured());
+    }
+  }
+
+  Future<void> _connectIfConfigured() async {
     try {
       final options = DefaultFirebaseOptions.currentPlatform;
       if (options.projectId.isEmpty ||
@@ -108,6 +116,7 @@ class DiaryStore extends ChangeNotifier {
     } catch (_) {
       cloudNotice =
           'Cloud sync unavailable. New entries are saved on this device.';
+      notifyListeners();
     }
   }
 
@@ -131,47 +140,57 @@ class DiaryStore extends ChangeNotifier {
     final remote = FirebaseFirestore.instanceFor(app: app)
         .collection('users')
         .doc(user.uid);
-    final docs = await Future.wait([
-      remote.get(),
-      remote.collection('weights').get(),
-      remote.collection('days').get(),
-    ]);
-    final cloudProfile = (docs[0] as DocumentSnapshot<Map<String, dynamic>>)
-        .data()?['profile'];
-    final cloudWeights = (docs[1] as QuerySnapshot<Map<String, dynamic>>).docs;
-    final cloudDays = (docs[2] as QuerySnapshot<Map<String, dynamic>>).docs;
-    final cloudMeals = await Future.wait(
-      cloudDays.map((day) => day.reference.collection('meals').get()),
-    );
 
-    if (cloudProfile is Map<String, dynamic>) {
-      _profile ??= Profile.fromJson(cloudProfile);
-    }
-    for (final weight in cloudWeights) {
-      _weights.putIfAbsent(
-        weight.id,
-        () => (weight.data()['kg'] as num).toDouble(),
-      );
-    }
-    for (var i = 0; i < cloudDays.length; i++) {
-      final entries = _meals.putIfAbsent(cloudDays[i].id, () => []);
-      for (final doc in cloudMeals[i].docs) {
-        if (!entries.any((meal) => meal.id == doc.id)) {
-          entries.add(Meal.fromJson(doc.data()));
-        }
+    if (_profile == null) {
+      final cloudProfile = (await remote.get()).data()?['profile'];
+      if (cloudProfile is Map<String, dynamic>) {
+        _profile ??= _readRecord(() => Profile.fromJson(cloudProfile));
       }
-      if (entries.isEmpty) _meals.remove(cloudDays[i].id);
     }
 
     _remote = remote;
     _storage = FirebaseStorage.instanceFor(app: app);
     analyzer = MealAnalyzer(app);
     cloudNotice = null;
-    await _persist();
     notifyListeners();
     for (final photo in _pendingPhotos.values.toList()) {
       _retryPhoto(remote, photo);
     }
+    unawaited(_sync(() => _refreshHistory(remote)));
+  }
+
+  Future<void> _refreshHistory(
+    DocumentReference<Map<String, dynamic>> remote,
+  ) async {
+    final docs = await Future.wait([
+      remote.collection('weights').get(),
+      remote.collection('days').get(),
+    ]);
+    final cloudWeights = docs[0].docs;
+    final cloudDays = docs[1].docs;
+    final cloudMeals = await Future.wait(
+      cloudDays.map((day) => day.reference.collection('meals').get()),
+    );
+
+    for (final weight in cloudWeights) {
+      final kg = weight.data()['kg'];
+      if (kg is num && kg.isFinite && kg > 0) {
+        _weights.putIfAbsent(weight.id, () => kg.toDouble());
+      }
+    }
+    for (var i = 0; i < cloudDays.length; i++) {
+      final entries = _meals.putIfAbsent(cloudDays[i].id, () => []);
+      for (final doc in cloudMeals[i].docs) {
+        if (!entries.any((meal) => meal.id == doc.id)) {
+          final meal = _readRecord(() => Meal.fromJson(doc.data()));
+          if (meal != null && meal.dishes.isNotEmpty) entries.add(meal);
+        }
+      }
+      if (entries.isEmpty) _meals.remove(cloudDays[i].id);
+    }
+
+    await _persist();
+    notifyListeners();
   }
 
   Future<void> _pendingSave = Future<void>.value();
