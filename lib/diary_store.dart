@@ -142,18 +142,26 @@ class DiaryStore extends ChangeNotifier {
 
   Future<void> _pendingSave = Future<void>.value();
 
-  Future<void> _persist() {
-    final snapshot = jsonEncode({
-      'profile': _profile?.toJson(),
-      'meals': _meals.map(
-        (key, value) =>
-            MapEntry(key, value.map((meal) => meal.toJson()).toList()),
-      ),
-      'weights': _weights,
-    });
+  Future<void> _persist({VoidCallback? apply, VoidCallback? rollback}) {
     return _pendingSave = _pendingSave
         .then<void>((_) {}, onError: (Object _) {})
-        .then((_) => _prefs.setString('diary', snapshot));
+        .then((_) async {
+          apply?.call();
+          try {
+            final snapshot = jsonEncode({
+              'profile': _profile?.toJson(),
+              'meals': _meals.map(
+                (key, value) =>
+                    MapEntry(key, value.map((meal) => meal.toJson()).toList()),
+              ),
+              'weights': _weights,
+            });
+            await _prefs.setString('diary', snapshot);
+          } catch (_) {
+            rollback?.call();
+            rethrow;
+          }
+        });
   }
 
   Future<void> completeOnboarding(Profile profile) async {
@@ -189,8 +197,14 @@ class DiaryStore extends ChangeNotifier {
       dishes: List.unmodifiable(dishes),
       loggedAt: timestamp,
     );
-    _meals.putIfAbsent(key, () => []).add(meal);
-    await _persist();
+    await _persist(
+      apply: () => _meals.putIfAbsent(key, () => []).add(meal),
+      rollback: () {
+        final entries = _meals[key]!;
+        entries.remove(meal);
+        if (entries.isEmpty) _meals.remove(key);
+      },
+    );
     notifyListeners();
     if (remote != null) {
       unawaited(

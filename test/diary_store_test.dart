@@ -7,12 +7,17 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class _Preferences implements SharedPreferencesAsync {
   final values = <String, String>{};
+  var failNextWrite = false;
 
   @override
   Future<String?> getString(String key) async => values[key];
 
   @override
   Future<void> setString(String key, String value) async {
+    if (failNextWrite) {
+      failNextWrite = false;
+      throw StateError('Unable to write diary');
+    }
     values[key] = value;
   }
 
@@ -22,6 +27,25 @@ class _Preferences implements SharedPreferencesAsync {
 
 void main() {
   final today = DateTime(2026, 5, 2, 12);
+
+  test('failed local meal save rolls back before a retry', () async {
+    final prefs = _Preferences()..failNextWrite = true;
+    final store = DiaryStore(prefs, now: () => today, cloudEnabled: false);
+    Future<void> save() => store.addMeal(
+      day: today,
+      type: MealType.lunch,
+      dishes: const [Dish('Soup', 120, Nutrition(200, 2, 3, 4))],
+    );
+
+    await expectLater(save(), throwsStateError);
+    expect(store.meals(today), isEmpty);
+    expect(store.streak, 0);
+    await save();
+
+    final reopened = DiaryStore(prefs, now: () => today, cloudEnabled: false);
+    await reopened.load();
+    expect(reopened.meals(today), hasLength(1));
+  });
 
   test(
     'loads grapheme-length names and skips malformed diary records',
