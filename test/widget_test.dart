@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:calosnap/diary_store.dart';
 import 'package:calosnap/main.dart';
@@ -7,6 +8,7 @@ import 'package:calosnap/purchases.dart';
 import 'package:calosnap/scan_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _MemoryPreferences implements SharedPreferencesAsync {
@@ -46,7 +48,50 @@ class _DelayedPreferences extends _MemoryPreferences {
   Future<void> remove(String key) async => _values.remove(key);
 }
 
+class _FailingCleanupPreferences extends _MemoryPreferences {
+  @override
+  Future<void> remove(String key) async => throw StateError('Cleanup failed');
+}
+
+class _LostPhotoPicker extends ImagePicker {
+  @override
+  Future<LostDataResponse> retrieveLostData() async => LostDataResponse(
+    files: [
+      XFile.fromData(
+        base64Decode(
+          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGMAAQAABQABDQottAAAAABJRU5ErkJggg==',
+        ),
+      ),
+    ],
+  );
+}
+
 void main() {
+  testWidgets('shows a recovered photo even if clearing its source fails', (
+    tester,
+  ) async {
+    final today = DateTime(2026, 5, 2);
+    final store = DiaryStore(
+      _FailingCleanupPreferences(),
+      now: () => today,
+      cloudEnabled: false,
+    );
+    await store.recordPhotoSource(calendarDay(today, -1), MealType.dinner);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ScanScreen(
+          store: store,
+          day: today,
+          mealType: MealType.lunch,
+          imagePicker: _LostPhotoPicker(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Recovered photo · logs to May 1, 2026.'), findsOneWidget);
+    expect(find.byType(Image), findsOneWidget);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
   testWidgets('closing a scan while reading its source preserves the date', (
     tester,
   ) async {

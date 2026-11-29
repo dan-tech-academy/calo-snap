@@ -13,18 +13,20 @@ class ScanScreen extends StatefulWidget {
     required this.store,
     required this.day,
     required this.mealType,
+    this.imagePicker,
     super.key,
   });
   final DiaryStore store;
   final DateTime day;
   final MealType mealType;
+  final ImagePicker? imagePicker;
 
   @override
   State<ScanScreen> createState() => _ScanScreenState();
 }
 
 class _ScanScreenState extends State<ScanScreen> {
-  final _picker = ImagePicker();
+  late final _picker = widget.imagePicker ?? ImagePicker();
   late MealType _type = widget.mealType;
   late DateTime _day = widget.day;
   Uint8List? _photo;
@@ -54,7 +56,11 @@ class _ScanScreenState extends State<ScanScreen> {
       final source = await store.readPhotoSource();
       if (source == null || !mounted) return;
       final result = await _picker.retrieveLostData();
-      await store.clearPhotoSource();
+      try {
+        await store.clearPhotoSource();
+      } catch (_) {
+        // The picker has already handed back any recovered photo.
+      }
       if (!mounted || result.isEmpty) return;
       final photo = result.files?.firstOrNull;
       if (photo == null) {
