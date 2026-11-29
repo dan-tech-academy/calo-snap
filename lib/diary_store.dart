@@ -46,10 +46,9 @@ class DiaryStore extends ChangeNotifier {
 
   Future<void> clearPhotoSource() => _prefs.remove(_photoSourceKey);
 
-  Future<(DateTime, MealType)?> takePhotoSource() async {
+  Future<(DateTime, MealType)?> readPhotoSource() async {
     final value = await _prefs.getString(_photoSourceKey);
     if (value == null) return null;
-    await clearPhotoSource();
     return switch (value.split('|')) {
       [final day, final type] => _readRecord(
         () => (DateTime.parse(day), MealType.values.byName(type)),

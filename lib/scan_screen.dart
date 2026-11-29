@@ -50,9 +50,11 @@ class _ScanScreenState extends State<ScanScreen> {
 
   Future<void> _recoverPhoto() async {
     try {
-      final source = await widget.store.takePhotoSource();
+      final store = widget.store;
+      final source = await store.readPhotoSource();
       if (source == null || !mounted) return;
       final result = await _picker.retrieveLostData();
+      await store.clearPhotoSource();
       if (!mounted || result.isEmpty) return;
       final photo = result.files?.firstOrNull;
       if (photo == null) {

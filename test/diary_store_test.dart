@@ -38,8 +38,10 @@ void main() {
       final store = DiaryStore(prefs, now: () => today, cloudEnabled: false);
       await store.recordPhotoSource(original, MealType.dinner);
       final reopened = DiaryStore(prefs, now: () => today, cloudEnabled: false);
-      expect(await reopened.takePhotoSource(), (original, MealType.dinner));
-      expect(await reopened.takePhotoSource(), isNull);
+      expect(await reopened.readPhotoSource(), (original, MealType.dinner));
+      expect(await reopened.readPhotoSource(), (original, MealType.dinner));
+      await reopened.clearPhotoSource();
+      expect(await reopened.readPhotoSource(), isNull);
     },
   );
 

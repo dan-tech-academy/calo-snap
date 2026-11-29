@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:calosnap/diary_store.dart';
 import 'package:calosnap/main.dart';
 import 'package:calosnap/nutrition.dart';
 import 'package:calosnap/purchases.dart';
+import 'package:calosnap/scan_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -30,7 +33,39 @@ class _ResumeDiaryStore extends DiaryStore {
   void retryPendingPhotos() => retryCount++;
 }
 
+class _DelayedPreferences extends _MemoryPreferences {
+  final ready = Completer<void>();
+
+  @override
+  Future<String?> getString(String key) async {
+    await ready.future;
+    return super.getString(key);
+  }
+
+  @override
+  Future<void> remove(String key) async => _values.remove(key);
+}
+
 void main() {
+  testWidgets('closing a scan while reading its source preserves the date', (
+    tester,
+  ) async {
+    final prefs = _DelayedPreferences();
+    final today = DateTime(2026, 5, 2);
+    final sourceDay = calendarDay(today, -1);
+    final store = DiaryStore(prefs, now: () => today, cloudEnabled: false);
+    await store.recordPhotoSource(sourceDay, MealType.dinner);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ScanScreen(store: store, day: today, mealType: MealType.lunch),
+      ),
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+    prefs.ready.complete();
+    await tester.pump();
+    expect(await store.readPhotoSource(), (sourceDay, MealType.dinner));
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
   testWidgets('resuming the diary retries pending photo uploads', (
     tester,
   ) async {
