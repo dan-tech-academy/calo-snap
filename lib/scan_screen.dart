@@ -50,13 +50,15 @@ class _ScanScreenState extends State<ScanScreen> {
 
   Future<void> _recoverPhoto() async {
     try {
-      final result = await _picker.retrieveLostData();
       final source = await widget.store.takePhotoSource();
+      if (source == null || !mounted) return;
+      final result = await _picker.retrieveLostData();
       if (!mounted || result.isEmpty) return;
       final photo = result.files?.firstOrNull;
-      if (photo == null || source == null) {
+      if (photo == null) {
         setState(
-          () => _message = 'Could not recover the original meal date. Please choose the photo again.',
+          () => _message =
+              'The photo could not be recovered. Please choose it again.',
         );
         return;
       }
@@ -99,8 +101,9 @@ class _ScanScreenState extends State<ScanScreen> {
       } finally {
         if (_canRecover) await store.clearPhotoSource();
       }
-      if (file != null && mounted)
+      if (file != null && mounted) {
         await _reviewPhoto(file, day: day, type: type);
+      }
     } catch (_) {
       if (mounted) {
         setState(

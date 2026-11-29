@@ -323,8 +323,9 @@ class DiaryStore extends ChangeNotifier {
     if (storage == null ||
         meal == null ||
         remote.id != photo.owner ||
-        !_uploading.add(photo.id))
+        !_uploading.add(photo.id)) {
       return;
+    }
     unawaited(
       _sync(() async {
         try {
