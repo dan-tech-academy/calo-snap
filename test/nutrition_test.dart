@@ -39,6 +39,21 @@ void main() {
     );
   });
 
+  test('calorie floor can remove or reduce the planned deficit', () {
+    const floorAboveMaintenance = Profile(
+      age: 80,
+      heightCm: 145,
+      weightKg: 40,
+      activity: Activity.low,
+    );
+    expect(floorAboveMaintenance.calorieFloorApplies, isTrue);
+    expect(floorAboveMaintenance.calorieFloorPreventsDeficit, isTrue);
+    final reducedDeficit = floorAboveMaintenance.copyWith(weightKg: 64);
+    expect(reducedDeficit.calorieFloorApplies, isTrue);
+    expect(reducedDeficit.calorieFloorPreventsDeficit, isFalse);
+    expect(const Profile().calorieFloorApplies, isFalse);
+  });
+
   test(
     'streak tolerates the current day being incomplete, but stops at a gap',
     () {

@@ -314,6 +314,19 @@ class _OnboardingState extends State<Onboarding> {
               ],
             ),
             const SizedBox(height: 20),
+            if (_profile.calorieFloorApplies)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Text(
+                  _profile.calorieFloorPreventsDeficit
+                      ? 'The app’s minimum calorie target meets or exceeds your estimated maintenance needs. This plan does not provide an estimated calorie deficit.'
+                      : 'Your calculated target was below the app’s minimum calorie target, so the minimum is shown instead.',
+                  style: const TextStyle(
+                    color: muted,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
             const Text(
               'These are estimates for adults, not medical advice. Adjust as your needs change.',
               style: TextStyle(color: muted),

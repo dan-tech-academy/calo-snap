@@ -58,17 +58,23 @@ class Profile {
       10 * weightKg + 6.25 * heightCm - 5 * age + (sex == Sex.male ? 5 : -161);
   double get tdee => bmr * activity.multiplier;
 
-  Nutrition get target {
+  int get calorieFloor => sex == Sex.male ? 1500 : 1200;
+  bool get calorieFloorApplies => _uncappedCalories < calorieFloor;
+  bool get calorieFloorPreventsDeficit =>
+      goal == Goal.lose && calorieFloorApplies && calorieFloor >= tdee;
+
+  int get _uncappedCalories {
     final direction = switch (goal) {
       Goal.lose => -1,
       Goal.maintain => 0,
       Goal.gain => 1,
     };
     final adjustment = direction * math.min(paceKg * 7700 / 7, 500);
-    final kcal = math.max(
-      sex == Sex.male ? 1500 : 1200,
-      (tdee + adjustment).round(),
-    );
+    return (tdee + adjustment).round();
+  }
+
+  Nutrition get target {
+    final kcal = math.max(calorieFloor, _uncappedCalories);
     final protein = math.min(
       (weightKg * (goal == Goal.gain ? 1.8 : 1.6)).round(),
       (kcal * .35 / 4).round(),
