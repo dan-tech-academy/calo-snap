@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'package:characters/characters.dart';
+
 enum Goal { lose, maintain, gain }
 
 enum Sex { female, male }
@@ -146,13 +148,17 @@ int _number(Object? raw, {bool positive = false}) {
 
 class Dish {
   const Dish(this.name, this.grams, this.nutrition);
+  static const maxNameLength = 100;
   final String name;
   final int grams;
   final Nutrition nutrition;
 
+  static bool validName(String name) =>
+      name.trim().isNotEmpty && name.trim().characters.length <= maxNameLength;
+
   factory Dish.fromJson(Map<String, dynamic> json) {
     final name = json['name'];
-    if (name is! String || name.trim().isEmpty || name.length > 100) {
+    if (name is! String || !validName(name)) {
       throw const FormatException('Invalid dish name');
     }
     return Dish(

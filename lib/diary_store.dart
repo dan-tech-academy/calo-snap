@@ -37,16 +37,31 @@ class DiaryStore extends ChangeNotifier {
   Future<void> load() async {
     final saved = await _prefs.getString('diary');
     if (saved != null) {
-      final json = jsonDecode(saved) as Map<String, dynamic>;
-      final profile = json['profile'] as Map<String, dynamic>?;
-      if (profile != null) _profile = Profile.fromJson(profile);
-      for (final entry in (json['meals'] as Map<String, dynamic>).entries) {
-        _meals[entry.key] = (entry.value as List)
-            .map((meal) => Meal.fromJson(meal as Map<String, dynamic>))
-            .toList();
+      final json = _readRecord(() => jsonDecode(saved) as Map<String, dynamic>);
+      if (json?['profile'] case final Map<String, dynamic> profile) {
+        _profile = _readRecord(() => Profile.fromJson(profile));
       }
-      for (final entry in (json['weights'] as Map<String, dynamic>).entries) {
-        _weights[entry.key] = (entry.value as num).toDouble();
+      if (json?['meals'] case final Map<String, dynamic> meals) {
+        for (final MapEntry(key: day, value: records) in meals.entries) {
+          if (records is! List) continue;
+          final entries = records
+              .map(
+                (record) => _readRecord(
+                  () => Meal.fromJson(record as Map<String, dynamic>),
+                ),
+              )
+              .whereType<Meal>()
+              .where((meal) => meal.dishes.isNotEmpty)
+              .toList();
+          if (entries.isNotEmpty) _meals[day] = entries;
+        }
+      }
+      if (json?['weights'] case final Map<String, dynamic> weights) {
+        for (final MapEntry(key: day, value: weight) in weights.entries) {
+          if (weight is num && weight.isFinite && weight > 0) {
+            _weights[day] = weight.toDouble();
+          }
+        }
       }
     }
 
@@ -62,6 +77,18 @@ class DiaryStore extends ChangeNotifier {
     } catch (_) {
       cloudNotice =
           'Cloud sync unavailable. New entries are saved on this device.';
+    }
+  }
+
+  T? _readRecord<T>(T Function() parse) {
+    try {
+      return parse();
+    } on FormatException {
+      return null;
+    } on TypeError {
+      return null;
+    } on ArgumentError {
+      return null;
     }
   }
 

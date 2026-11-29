@@ -470,13 +470,13 @@ class _DishDialogState extends State<_DishDialog> {
         children: [
           TextFormField(
             controller: _name,
-            maxLength: 100,
+            maxLength: Dish.maxNameLength,
             decoration: const InputDecoration(
               labelText: 'Dish name',
               counterText: '',
             ),
             validator: (value) =>
-                value == null || value.trim().isEmpty ? 'Enter a name' : null,
+                Dish.validName(value ?? '') ? null : 'Enter a valid dish name',
           ),
           for (final (controller, title, min, max) in [
             (_grams, 'Portion (g)', 1, 2000),
