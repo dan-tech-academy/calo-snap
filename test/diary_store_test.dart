@@ -13,6 +13,9 @@ class _Preferences implements SharedPreferencesAsync {
   Future<String?> getString(String key) async => values[key];
 
   @override
+  Future<void> remove(String key) async => values.remove(key);
+
+  @override
   Future<void> setString(String key, String value) async {
     if (failNextWrite) {
       failNextWrite = false;
@@ -27,6 +30,19 @@ class _Preferences implements SharedPreferencesAsync {
 
 void main() {
   final today = DateTime(2026, 5, 2, 12);
+
+  test(
+    'lost photo source preserves the original diary day across restarts',
+    () async {
+      final prefs = _Preferences();
+      final original = calendarDay(today, -4);
+      final store = DiaryStore(prefs, now: () => today, cloudEnabled: false);
+      await store.recordPhotoSource(original, MealType.dinner);
+      final reopened = DiaryStore(prefs, now: () => today, cloudEnabled: false);
+      expect(await reopened.takePhotoSource(), (original, MealType.dinner));
+      expect(await reopened.takePhotoSource(), isNull);
+    },
+  );
 
   test('failed local meal save rolls back before a retry', () async {
     final prefs = _Preferences()..failNextWrite = true;

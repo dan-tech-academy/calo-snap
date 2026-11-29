@@ -143,14 +143,18 @@ class _HomeState extends State<_Home> with WidgetsBindingObserver {
   }
 
   Future<void> _scan(MealType type) async {
-    final saved = await Navigator.of(context).push<bool>(
+    final day = _day;
+    final saved = await Navigator.of(context).push<DateTime>(
       MaterialPageRoute(
         builder: (context) =>
-            ScanScreen(store: _store, day: _day, mealType: type),
+            ScanScreen(store: _store, day: day, mealType: type),
       ),
     );
-    if (saved == true && mounted) {
-      setState(() => _tab = 0);
+    if (saved != null && mounted) {
+      setState(() {
+        _tab = 0;
+        _selectedDay = dayKey(saved) == dayKey(_store.now()) ? null : saved;
+      });
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Meal added to your diary.')),
       );

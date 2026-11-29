@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:intl/intl.dart';
 
 import 'design.dart';
 import 'diary_store.dart';
@@ -25,18 +26,24 @@ class ScanScreen extends StatefulWidget {
 class _ScanScreenState extends State<ScanScreen> {
   final _picker = ImagePicker();
   late MealType _type = widget.mealType;
+  late DateTime _day = widget.day;
   Uint8List? _photo;
   String? _mime;
   List<Dish> _base = [];
   List<Dish> _dishes = [];
   bool _busy = false;
   bool _sample = false;
+  bool _recovered = false;
   String? _message;
+
+  bool get _canRecover =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
   @override
   void initState() {
     super.initState();
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+    if (_canRecover) {
+      _busy = true;
       _recoverPhoto();
     }
   }
@@ -44,12 +51,21 @@ class _ScanScreenState extends State<ScanScreen> {
   Future<void> _recoverPhoto() async {
     try {
       final result = await _picker.retrieveLostData();
+      final source = await widget.store.takePhotoSource();
       if (!mounted || result.isEmpty) return;
       final photo = result.files?.firstOrNull;
-      if (photo != null) {
-        setState(() => _busy = true);
-        await _reviewPhoto(photo);
+      if (photo == null || source == null) {
+        setState(
+          () => _message = 'Could not recover the original meal date. Please choose the photo again.',
+        );
+        return;
       }
+      await _reviewPhoto(
+        photo,
+        day: source.$1,
+        type: source.$2,
+        recovered: true,
+      );
     } catch (_) {
       if (mounted) {
         setState(
@@ -58,7 +74,7 @@ class _ScanScreenState extends State<ScanScreen> {
         );
       }
     } finally {
-      if (mounted && _busy) setState(() => _busy = false);
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -68,13 +84,23 @@ class _ScanScreenState extends State<ScanScreen> {
       _message = null;
     });
     try {
-      final file = await _picker.pickImage(
-        source: source,
-        maxWidth: 1600,
-        maxHeight: 1600,
-        imageQuality: 86,
-      );
-      if (file != null && mounted) await _reviewPhoto(file);
+      final store = widget.store;
+      final day = widget.day;
+      final type = widget.mealType;
+      if (_canRecover) await store.recordPhotoSource(day, type);
+      final XFile? file;
+      try {
+        file = await _picker.pickImage(
+          source: source,
+          maxWidth: 1600,
+          maxHeight: 1600,
+          imageQuality: 86,
+        );
+      } finally {
+        if (_canRecover) await store.clearPhotoSource();
+      }
+      if (file != null && mounted)
+        await _reviewPhoto(file, day: day, type: type);
     } catch (_) {
       if (mounted) {
         setState(
@@ -86,11 +112,19 @@ class _ScanScreenState extends State<ScanScreen> {
     }
   }
 
-  Future<void> _reviewPhoto(XFile file) async {
+  Future<void> _reviewPhoto(
+    XFile file, {
+    required DateTime day,
+    required MealType type,
+    bool recovered = false,
+  }) async {
     final bytes = await file.readAsBytes();
     if (!mounted) return;
     final mime = _imageType(bytes, file.mimeType);
     setState(() {
+      _day = day;
+      _type = type;
+      _recovered = recovered;
       _photo = bytes;
       _mime = mime;
       _base = [];
@@ -148,6 +182,9 @@ class _ScanScreenState extends State<ScanScreen> {
   }
 
   void _showSample() => setState(() {
+    _day = widget.day;
+    _type = widget.mealType;
+    _recovered = false;
     _sample = true;
     _message = null;
     _photo = null;
@@ -185,7 +222,7 @@ class _ScanScreenState extends State<ScanScreen> {
     try {
       final photo = _photo;
       await widget.store.addMeal(
-        day: widget.day,
+        day: _day,
         type: _type,
         dishes: _dishes,
         photo: photo != null && photo.lengthInBytes < 10 * 1024 * 1024
@@ -193,7 +230,7 @@ class _ScanScreenState extends State<ScanScreen> {
             : null,
         mimeType: _mime,
       );
-      if (mounted) Navigator.of(context).pop(true);
+      if (mounted) Navigator.of(context).pop(_day);
     } catch (_) {
       if (mounted) {
         setState(() {
@@ -242,6 +279,14 @@ class _ScanScreenState extends State<ScanScreen> {
                     style: const TextStyle(color: muted),
                   ),
                   const SizedBox(height: 18),
+                  if (_recovered)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Text(
+                        'Recovered photo · logs to ${DateFormat.yMMMd('en_US').format(_day)}.',
+                        style: const TextStyle(color: muted),
+                      ),
+                    ),
                   if (_photo != null)
                     ClipRRect(
                       borderRadius: BorderRadius.circular(22),

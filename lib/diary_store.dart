@@ -38,6 +38,25 @@ class DiaryStore extends ChangeNotifier {
       meals(day).fold(Nutrition.zero, (total, meal) => total + meal.nutrition);
   int get streak => currentStreak(_meals.keys.toSet(), now());
 
+  static const _photoSourceKey = 'pendingPhotoSource';
+
+  Future<void> recordPhotoSource(DateTime day, MealType type) =>
+      _prefs.setString(_photoSourceKey, '${dayKey(day)}|${type.name}');
+
+  Future<void> clearPhotoSource() => _prefs.remove(_photoSourceKey);
+
+  Future<(DateTime, MealType)?> takePhotoSource() async {
+    final value = await _prefs.getString(_photoSourceKey);
+    if (value == null) return null;
+    await clearPhotoSource();
+    return switch (value.split('|')) {
+      [final day, final type] => _readRecord(
+        () => (DateTime.parse(day), MealType.values.byName(type)),
+      ),
+      _ => null,
+    };
+  }
+
   Future<void> load() async {
     final saved = await _prefs.getString('diary');
     if (saved != null) {
