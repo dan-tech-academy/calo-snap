@@ -156,10 +156,16 @@ class DiaryStore extends ChangeNotifier {
     analyzer = MealAnalyzer(app);
     cloudNotice = null;
     notifyListeners();
+    retryPendingPhotos();
+    unawaited(_sync(() => _refreshHistory(remote)));
+  }
+
+  void retryPendingPhotos() {
+    final remote = _remote;
+    if (remote == null) return;
     for (final photo in _pendingPhotos.values.toList()) {
       _retryPhoto(remote, photo);
     }
-    unawaited(_sync(() => _refreshHistory(remote)));
   }
 
   Future<void> _refreshHistory(

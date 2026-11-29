@@ -129,6 +129,7 @@ class _HomeState extends State<_Home> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      _store.retryPendingPhotos();
       setState(() {});
       _refreshDay();
     }

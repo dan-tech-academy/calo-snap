@@ -1,5 +1,6 @@
 import 'package:calosnap/diary_store.dart';
 import 'package:calosnap/main.dart';
+import 'package:calosnap/nutrition.dart';
 import 'package:calosnap/purchases.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -19,7 +20,38 @@ class _MemoryPreferences implements SharedPreferencesAsync {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _ResumeDiaryStore extends DiaryStore {
+  _ResumeDiaryStore(super.prefs)
+    : super(now: () => DateTime(2026, 5, 2, 12), cloudEnabled: false);
+
+  var retryCount = 0;
+
+  @override
+  void retryPendingPhotos() => retryCount++;
+}
+
 void main() {
+  testWidgets('resuming the diary retries pending photo uploads', (
+    tester,
+  ) async {
+    final store = _ResumeDiaryStore(_MemoryPreferences());
+    await store.completeOnboarding(const Profile());
+    await tester.pumpWidget(
+      CaloSnap(
+        store: store,
+        startup: store.load(),
+        purchases: PreviewPurchaseService(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    expect(store.retryCount, 0);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    expect(store.retryCount, 1);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets(
     'builds a plan, previews billing, and logs an edited sample meal offline',
     (tester) async {
