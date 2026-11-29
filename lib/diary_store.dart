@@ -29,7 +29,14 @@ class DiaryStore extends ChangeNotifier {
   Future<void>? _connecting;
   FirebaseStorage? _storage;
   MealAnalyzer? analyzer;
-  String? cloudNotice;
+  String? _cloudNotice;
+  bool _photoSyncFailed = false;
+
+  static const _syncWarning =
+      'Some entries could not sync and remain on this device.';
+
+  String? get cloudNotice =>
+      _cloudNotice ?? (_photoSyncFailed ? _syncWarning : null);
 
   Profile? get profile => _profile;
   Map<String, double> get weights => Map.unmodifiable(_weights);
@@ -116,7 +123,7 @@ class DiaryStore extends ChangeNotifier {
       _connecting = connecting;
       await connecting.timeout(const Duration(seconds: 8));
     } catch (_) {
-      cloudNotice =
+      _cloudNotice =
           'Cloud sync unavailable. New entries are saved on this device.';
       notifyListeners();
     }
@@ -153,7 +160,7 @@ class DiaryStore extends ChangeNotifier {
     _remote = remote;
     _storage = FirebaseStorage.instanceFor(app: app);
     analyzer = MealAnalyzer(app);
-    cloudNotice = null;
+    _cloudNotice = null;
     notifyListeners();
     retryPendingPhotos();
     unawaited(_sync(() => _refreshHistory(remote)));
@@ -358,8 +365,14 @@ class DiaryStore extends ChangeNotifier {
           await _discardPhoto(photo);
         } finally {
           _uploading.remove(photo.id);
+          if (_photoSyncFailed &&
+              _pendingPhotos.isEmpty &&
+              _uploading.isEmpty) {
+            _photoSyncFailed = false;
+            notifyListeners();
+          }
         }
-      }),
+      }, photo: true),
     );
   }
 
@@ -406,11 +419,18 @@ class DiaryStore extends ChangeNotifier {
     );
   }
 
-  Future<void> _sync(Future<void> Function() operation) async {
+  Future<void> _sync(
+    Future<void> Function() operation, {
+    bool photo = false,
+  }) async {
     try {
       await operation();
     } catch (_) {
-      cloudNotice = 'Some entries could not sync and remain on this device.';
+      if (photo) {
+        _photoSyncFailed = true;
+      } else {
+        _cloudNotice = _syncWarning;
+      }
       notifyListeners();
     }
   }
