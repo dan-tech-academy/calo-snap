@@ -48,7 +48,7 @@ void main() {
     );
     expect(floorAboveMaintenance.calorieFloorApplies, isTrue);
     expect(floorAboveMaintenance.calorieFloorPreventsDeficit, isTrue);
-    final reducedDeficit = floorAboveMaintenance.copyWith(weightKg: 64);
+    final reducedDeficit = floorAboveMaintenance.copyWith(weightKg: 67);
     expect(reducedDeficit.calorieFloorApplies, isTrue);
     expect(reducedDeficit.calorieFloorPreventsDeficit, isFalse);
     expect(const Profile().calorieFloorApplies, isFalse);
