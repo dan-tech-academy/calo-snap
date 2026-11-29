@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'firebase_options.dart';
 import 'meal_analysis.dart';
+import 'meal_photo_outbox.dart';
 import 'nutrition.dart';
 
 class DiaryStore extends ChangeNotifier {
@@ -20,6 +21,9 @@ class DiaryStore extends ChangeNotifier {
   final bool cloudEnabled;
   final Map<String, List<Meal>> _meals = {};
   final Map<String, double> _weights = {};
+  final _photoOutbox = MealPhotoOutbox();
+  final _pendingPhotos = <String, _PendingPhoto>{};
+  final _uploading = <String>{};
   Profile? _profile;
   DocumentReference<Map<String, dynamic>>? _remote;
   FirebaseStorage? _storage;
@@ -61,6 +65,14 @@ class DiaryStore extends ChangeNotifier {
           if (weight is num && weight.isFinite && weight > 0) {
             _weights[day] = weight.toDouble();
           }
+        }
+      }
+      if (json?['pendingPhotos'] case final List<dynamic> photos) {
+        for (final record in photos) {
+          final photo = _readRecord(
+            () => _PendingPhoto.fromJson(record as Map<String, dynamic>),
+          );
+          if (photo != null) _pendingPhotos[photo.id] = photo;
         }
       }
     }
@@ -138,6 +150,9 @@ class DiaryStore extends ChangeNotifier {
     cloudNotice = null;
     await _persist();
     notifyListeners();
+    for (final photo in _pendingPhotos.values.toList()) {
+      _retryPhoto(remote, photo);
+    }
   }
 
   Future<void> _pendingSave = Future<void>.value();
@@ -155,6 +170,9 @@ class DiaryStore extends ChangeNotifier {
                     MapEntry(key, value.map((meal) => meal.toJson()).toList()),
               ),
               'weights': _weights,
+              'pendingPhotos': _pendingPhotos.values
+                  .map((photo) => photo.toJson())
+                  .toList(),
             });
             await _prefs.setString('diary', snapshot);
           } catch (_) {
@@ -190,39 +208,126 @@ class DiaryStore extends ChangeNotifier {
     final key = dayKey(day);
     final id = timestamp.microsecondsSinceEpoch.toString();
     final remote = _remote;
-    final storage = _storage;
     final meal = Meal(
       id: id,
       type: type,
       dishes: List.unmodifiable(dishes),
       loggedAt: timestamp,
     );
-    await _persist(
-      apply: () => _meals.putIfAbsent(key, () => []).add(meal),
-      rollback: () {
-        final entries = _meals[key]!;
-        entries.remove(meal);
-        if (entries.isEmpty) _meals.remove(key);
-      },
-    );
+    final pending = remote != null && photo != null && mimeType != null
+        ? _PendingPhoto(remote.id, key, id, mimeType)
+        : null;
+    try {
+      if (pending != null) {
+        await _photoOutbox.stage(
+          pending.owner,
+          key,
+          id,
+          pending.mimeType,
+          photo!,
+        );
+      }
+      await _persist(
+        apply: () {
+          _meals.putIfAbsent(key, () => []).add(meal);
+          if (pending != null) _pendingPhotos[id] = pending;
+        },
+        rollback: () {
+          final entries = _meals[key]!;
+          entries.remove(meal);
+          if (entries.isEmpty) _meals.remove(key);
+          if (pending != null) _pendingPhotos.remove(id);
+        },
+      );
+    } catch (_) {
+      if (pending != null) await _discardPhoto(pending);
+      rethrow;
+    }
     notifyListeners();
     if (remote != null) {
-      unawaited(
-        _sync(() async {
-          final day = remote.collection('days').doc(key);
-          final mealDoc = day.collection('meals').doc(id);
-          final batch = remote.firestore.batch()
-            ..set(day, {'date': key})
-            ..set(mealDoc, meal.toJson());
-          await batch.commit();
-          if (storage == null || photo == null || mimeType == null) return;
-          final path = 'users/${remote.id}/meals/$key/$id';
+      if (pending == null) {
+        unawaited(_sync(() => _writeMeal(remote, key, meal)));
+      } else {
+        _retryPhoto(remote, pending);
+      }
+    }
+  }
+
+  DocumentReference<Map<String, dynamic>> _mealDoc(
+    DocumentReference<Map<String, dynamic>> remote,
+    String day,
+    String id,
+  ) => remote.collection('days').doc(day).collection('meals').doc(id);
+
+  Future<void> _writeMeal(
+    DocumentReference<Map<String, dynamic>> remote,
+    String day,
+    Meal meal,
+  ) {
+    final batch = remote.firestore.batch()
+      ..set(remote.collection('days').doc(day), {'date': day})
+      ..set(
+        _mealDoc(remote, day, meal.id),
+        meal.toJson(),
+        SetOptions(merge: true),
+      );
+    return batch.commit();
+  }
+
+  void _retryPhoto(
+    DocumentReference<Map<String, dynamic>> remote,
+    _PendingPhoto photo,
+  ) {
+    final storage = _storage;
+    final meal = _meals[photo.day]
+        ?.where((meal) => meal.id == photo.id)
+        .firstOrNull;
+    if (storage == null ||
+        meal == null ||
+        remote.id != photo.owner ||
+        !_uploading.add(photo.id))
+      return;
+    unawaited(
+      _sync(() async {
+        try {
+          await _writeMeal(remote, photo.day, meal);
+          final bytes = await _photoOutbox.read(
+            photo.owner,
+            photo.day,
+            photo.id,
+            photo.mimeType,
+          );
+          final path = 'users/${photo.owner}/meals/${photo.day}/${photo.id}';
           await storage
               .ref(path)
-              .putData(photo, SettableMetadata(contentType: mimeType));
-          await mealDoc.update({'photoPath': path});
-        }),
+              .putData(bytes, SettableMetadata(contentType: photo.mimeType));
+          await _mealDoc(
+            remote,
+            photo.day,
+            photo.id,
+          ).update({'photoPath': path});
+          await _persist(
+            apply: () => _pendingPhotos.remove(photo.id),
+            rollback: () => _pendingPhotos[photo.id] = photo,
+          );
+          await _discardPhoto(photo);
+        } finally {
+          _uploading.remove(photo.id);
+        }
+      }),
+    );
+  }
+
+  Future<void> _discardPhoto(_PendingPhoto photo) async {
+    try {
+      await _photoOutbox.discard(
+        photo.owner,
+        photo.day,
+        photo.id,
+        photo.mimeType,
       );
+    } catch (_) {
+      // A cleanup failure must not change the result of the diary write.
     }
   }
 
@@ -247,4 +352,24 @@ class DiaryStore extends ChangeNotifier {
       notifyListeners();
     }
   }
+}
+
+class _PendingPhoto {
+  const _PendingPhoto(this.owner, this.day, this.id, this.mimeType);
+
+  final String owner, day, id, mimeType;
+
+  factory _PendingPhoto.fromJson(Map<String, dynamic> json) => _PendingPhoto(
+    json['owner'] as String,
+    json['day'] as String,
+    json['id'] as String,
+    json['mimeType'] as String,
+  );
+
+  Map<String, Object> toJson() => {
+    'owner': owner,
+    'day': day,
+    'id': id,
+    'mimeType': mimeType,
+  };
 }
