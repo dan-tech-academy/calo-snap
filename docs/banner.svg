@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 270" role="img" aria-labelledby="title desc">
+  <title id="title">CaloSnap</title>
+  <desc id="desc">Eat well. Snap easy. Photo food diary and daily habits.</desc>
+  <rect width="960" height="270" rx="32" fill="#172a21"/>
+  <circle cx="771" cy="135" r="103" fill="#eaf1df"/>
+  <path d="M765 112Q745 56 699 72Q712 107 765 112Z" fill="#769142"/>
+  <path d="M767 111Q776 48 842 62Q824 105 767 111Z" fill="#527341"/>
+  <rect x="693" y="105" width="154" height="95" rx="47" fill="#d9f786"/>
+  <ellipse cx="748" cy="150" rx="4" ry="6" fill="#172a21"/>
+  <ellipse cx="792" cy="150" rx="4" ry="6" fill="#172a21"/>
+  <circle cx="730" cy="163" r="8" fill="#f2ab92"/>
+  <circle cx="810" cy="163" r="8" fill="#f2ab92"/>
+  <path d="M762 158q8 14 16 0" fill="none" stroke="#172a21" stroke-width="3" stroke-linecap="round"/>
+  <g font-family="system-ui, sans-serif">
+    <text x="56" y="62" fill="#d9f786" font-size="15" font-weight="800" letter-spacing="3">YOUR PHOTO FOOD DIARY</text>
+    <text x="53" y="145" fill="#f8f8ee" font-size="83" font-weight="850" letter-spacing="-5">CaloSnap</text>
+    <text x="58" y="196" fill="#d9f786" font-size="28" font-weight="650">Eat well. Snap easy.</text>
+  </g>
+</svg>

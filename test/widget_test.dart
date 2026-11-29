@@ -1,0 +1,99 @@
+import 'package:calosnap/diary_store.dart';
+import 'package:calosnap/main.dart';
+import 'package:calosnap/purchases.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+class _MemoryPreferences implements SharedPreferencesAsync {
+  final _values = <String, String>{};
+
+  @override
+  Future<String?> getString(String key) async => _values[key];
+
+  @override
+  Future<void> setString(String key, String value) async =>
+      _values[key] = value;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+void main() {
+  testWidgets(
+    'builds a plan, previews billing, and logs an edited sample meal offline',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(411, 914);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final preferences = _MemoryPreferences();
+      final store = DiaryStore(
+        preferences,
+        now: () => DateTime(2026, 5, 2, 12),
+        cloudEnabled: false,
+      );
+      await tester.pumpWidget(
+        CaloSnap(
+          store: store,
+          startup: store.load(),
+          purchases: PreviewPurchaseService(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      Future<void> tap(String label) async {
+        await tester.tap(find.text(label).first);
+        await tester.pumpAndSettle();
+      }
+
+      expect(find.text('Eat well.\nSnap easy.'), findsOneWidget);
+      await tap('Get started');
+      await tap('Continue');
+      await tap('Continue');
+      await tap('Build my plan');
+      expect(find.text('Your daily plan.'), findsOneWidget);
+      await tap('Continue');
+      await tap('Start 3-day free trial');
+      expect(
+        find.text(
+          'Store billing is not connected. No charge or trial was started.',
+        ),
+        findsOneWidget,
+      );
+      await tap('Continue in preview');
+      expect(find.text('Today’s diary'), findsOneWidget);
+
+      await tap('Log meal');
+      await tap('Try a sample estimate');
+      expect(find.text('SAMPLE ESTIMATE · NOT LIVE AI'), findsOneWidget);
+      await tester.tap(find.byTooltip('Edit portion').first);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextFormField).first, '280');
+      await tap('Update');
+      expect(find.text('280 g · 462 kcal'), findsOneWidget);
+      await tap('Log sample meal');
+      expect(find.text('1-day streak'), findsOneWidget);
+      expect(find.text('782'), findsOneWidget);
+
+      await tap('Pip');
+      expect(find.text('Pip is feeling great!'), findsOneWidget);
+      await tap('Progress');
+      expect(find.text('Weekly weight'), findsOneWidget);
+      await tap('Log weight');
+      await tester.enterText(find.byType(TextFormField), '71.6');
+      await tap('Save weight');
+      expect(find.text('71.6 kg'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      final reopened = DiaryStore(
+        preferences,
+        now: store.now,
+        cloudEnabled: false,
+      );
+      await reopened.load();
+      expect(reopened.totals(reopened.now()).kcal, 782);
+      expect(reopened.weights.values.single, 71.6);
+    },
+  );
+}
