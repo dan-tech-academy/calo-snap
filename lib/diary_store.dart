@@ -26,6 +26,7 @@ class DiaryStore extends ChangeNotifier {
   final _uploading = <String>{};
   Profile? _profile;
   DocumentReference<Map<String, dynamic>>? _remote;
+  Future<void>? _connecting;
   FirebaseStorage? _storage;
   MealAnalyzer? analyzer;
   String? cloudNotice;
@@ -112,7 +113,9 @@ class DiaryStore extends ChangeNotifier {
           options.appId.isEmpty) {
         return;
       }
-      await _connect(options).timeout(const Duration(seconds: 8));
+      final connecting = _connect(options);
+      _connecting = connecting;
+      await connecting.timeout(const Duration(seconds: 8));
     } catch (_) {
       cloudNotice =
           'Cloud sync unavailable. New entries are saved on this device.';
@@ -226,13 +229,13 @@ class DiaryStore extends ChangeNotifier {
     _weights.putIfAbsent(day, () => profile.weightKg);
     await _persist();
     notifyListeners();
-    final remote = _remote;
-    if (remote != null) {
+    final kg = _weights[day];
+    _syncWhenConnected((remote) {
       final batch = remote.firestore.batch()
         ..set(remote, {'profile': profile.toJson()}, SetOptions(merge: true))
-        ..set(remote.collection('weights').doc(day), {'kg': _weights[day]});
-      unawaited(_sync(batch.commit));
-    }
+        ..set(remote.collection('weights').doc(day), {'kg': kg});
+      return batch.commit();
+    });
   }
 
   Future<void> addMeal({
@@ -282,12 +285,10 @@ class DiaryStore extends ChangeNotifier {
       rethrow;
     }
     notifyListeners();
-    if (remote != null) {
-      if (pending == null) {
-        unawaited(_sync(() => _writeMeal(remote, key, meal)));
-      } else {
-        _retryPhoto(remote, pending);
-      }
+    if (remote != null && pending != null) {
+      _retryPhoto(remote, pending);
+    } else {
+      _syncWhenConnected((remote) => _writeMeal(remote, key, meal));
     }
   }
 
@@ -375,12 +376,29 @@ class DiaryStore extends ChangeNotifier {
     _weights[day] = kg;
     await _persist();
     notifyListeners();
-    final remote = _remote;
-    if (remote != null) {
-      unawaited(
-        _sync(() => remote.collection('weights').doc(day).set({'kg': kg})),
-      );
-    }
+    _syncWhenConnected(
+      (remote) => remote.collection('weights').doc(day).set({'kg': kg}),
+    );
+  }
+
+  void _syncWhenConnected(
+    Future<void> Function(DocumentReference<Map<String, dynamic>>) operation,
+  ) {
+    final connecting = _connecting;
+    if (_remote == null && connecting == null) return;
+    unawaited(
+      _sync(() async {
+        if (_remote == null) {
+          try {
+            await connecting;
+          } catch (_) {
+            return; // Startup already reports connection failures.
+          }
+        }
+        final remote = _remote;
+        if (remote != null) await operation(remote);
+      }),
+    );
   }
 
   Future<void> _sync(Future<void> Function() operation) async {
