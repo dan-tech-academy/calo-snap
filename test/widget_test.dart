@@ -216,16 +216,28 @@ void main() {
         home: Scaffold(body: WeightScreen(store: store)),
       ),
     );
+    final segments = find.byType(AppleSegments<bool>);
+    final track = tester.widget<DecoratedBox>(
+      find.descendant(of: segments, matching: find.byType(DecoratedBox)).first,
+    );
     final thumb = tester.widget<DecoratedBox>(
       find.descendant(
         of: find.byType(AnimatedAlign),
         matching: find.byType(DecoratedBox),
       ),
     );
-    expect(
-      (thumb.decoration as ShapeDecoration).color,
-      const Color(0xFF636366),
+    final trackColor = Color.alphaBlend(
+      (track.decoration as ShapeDecoration).color!,
+      tester.element(segments).apple.card,
     );
+    final thumbColor = Color.alphaBlend(
+      (thumb.decoration as ShapeDecoration).color!,
+      trackColor,
+    );
+    final contrast =
+        (thumbColor.computeLuminance() + .05) /
+        (trackColor.computeLuminance() + .05);
+    expect(contrast, greaterThanOrEqualTo(3));
     final day = tester.widget<Text>(find.text('Sat'));
     expect(day.style?.color, const Color(0xFFAEAEB2));
     expect(day.style?.fontWeight, FontWeight.w600);
