@@ -185,7 +185,9 @@ class _ReminderScreenState extends State<ReminderScreen> {
     try {
       final success = await widget.reminders.configure(_enabled, _minutes);
       if (mounted) {
-        if (success && dismissOnSuccess) {
+        if (success &&
+            dismissOnSuccess &&
+            ModalRoute.of(context)?.isCurrent == true) {
           Navigator.pop(context);
           return;
         }

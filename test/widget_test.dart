@@ -133,8 +133,6 @@ void main() {
   testWidgets('the reminder label toggles the accessible switch row', (
     tester,
   ) async {
-    final semantics = tester.ensureSemantics();
-    addTearDown(semantics.dispose);
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(body: ReminderScreen(reminders: _FakeReminders())),
@@ -150,7 +148,7 @@ void main() {
     );
     expect(
       tester.getSemantics(label),
-      containsSemantics(
+      isSemantics(
         label: 'Daily meal reminders',
         hasToggledState: true,
         isToggled: true,
