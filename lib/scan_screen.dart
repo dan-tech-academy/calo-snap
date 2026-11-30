@@ -36,6 +36,7 @@ class _ScanScreenState extends State<ScanScreen> {
   List<Dish> _dishes = [];
   bool _busy = false;
   bool _sample = false;
+  int _sampleRevision = 0;
   bool _recovered = false;
   String? _message;
 
@@ -194,6 +195,7 @@ class _ScanScreenState extends State<ScanScreen> {
   }
 
   void _showSample() => setState(() {
+    _sampleRevision++;
     _day = widget.day;
     _type = widget.mealType;
     _recovered = false;
@@ -261,8 +263,8 @@ class _ScanScreenState extends State<ScanScreen> {
     );
     final reviewing = _dishes.isNotEmpty;
     final c = context.apple;
-    return Scaffold(
-      body: Column(
+    return _withTransition(
+      Column(
         children: [
           Expanded(
             child: ApplePage(
@@ -453,6 +455,14 @@ class _ScanScreenState extends State<ScanScreen> {
       ),
     );
   }
+
+  Widget _withTransition(Widget child) => Scaffold(
+    body: AppleContentTransition(
+      stage: _sampleRevision,
+      direction: _sampleRevision == 0 ? 0 : 1,
+      child: child,
+    ),
+  );
 
   Widget _stat(String amount, String label, Color accent) => Column(
     children: [

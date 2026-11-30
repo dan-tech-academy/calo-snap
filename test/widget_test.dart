@@ -296,6 +296,27 @@ void main() {
         await tester.pumpAndSettle();
       }
 
+      Future<void> tapAndCheckSlide(Finder button, int direction) async {
+        await tester.tap(button);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 45));
+        final translated = find.descendant(
+          of: find.byType(AppleContentTransition),
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is FractionalTranslation &&
+                widget.translation.dx * direction > 0 &&
+                widget.child is Opacity &&
+                (widget.child as Opacity).opacity < 1,
+          ),
+        );
+        expect(translated, findsOneWidget);
+        await tester.pumpAndSettle();
+      }
+
+      expect(find.text('Eat well.\nSnap easy.'), findsOneWidget);
+      await tapAndCheckSlide(find.text('Get started'), 1);
+      await tapAndCheckSlide(find.byTooltip('Back'), -1);
       expect(find.text('Eat well.\nSnap easy.'), findsOneWidget);
       await tap('Get started');
       await tap('Continue');
@@ -317,7 +338,7 @@ void main() {
       expect((navigation.largeTitle as Text).data, 'Today’s diary');
 
       await tap('Log meal');
-      await tap('Try a sample estimate');
+      await tapAndCheckSlide(find.text('Try a sample estimate'), 1);
       expect(find.text('SAMPLE ESTIMATE · NOT LIVE AI'), findsOneWidget);
       await tester.tap(find.byTooltip('Edit portion').first);
       await tester.pumpAndSettle();

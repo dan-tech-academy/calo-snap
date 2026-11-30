@@ -253,6 +253,44 @@ class _ApplePressState extends State<ApplePress> {
   }
 }
 
+class AppleContentTransition extends StatelessWidget {
+  const AppleContentTransition({
+    required this.stage,
+    required this.direction,
+    required this.child,
+    super.key,
+  });
+
+  final Object stage;
+  final int direction;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final animate = direction != 0 && !MediaQuery.disableAnimationsOf(context);
+    return TweenAnimationBuilder<double>(
+      key: ValueKey(stage),
+      tween: Tween(begin: animate ? 0 : 1, end: 1),
+      duration: animate ? const Duration(milliseconds: 350) : Duration.zero,
+      child: child,
+      builder: (context, value, child) {
+        return ClipRect(
+          child: FractionalTranslation(
+            translation: Offset(
+              direction * .12 * (1 - Curves.easeOutBack.transform(value)),
+              0,
+            ),
+            child: Opacity(
+              opacity: Curves.easeOut.transform(value),
+              child: child,
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
 class ApplePage extends StatelessWidget {
   const ApplePage({
     required this.title,

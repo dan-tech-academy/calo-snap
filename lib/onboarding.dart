@@ -21,6 +21,7 @@ class Onboarding extends StatefulWidget {
 
 class _OnboardingState extends State<Onboarding> {
   int _step = 0;
+  int _direction = 0;
   Profile _profile = const Profile();
   bool _imperial = false;
   final _details = GlobalKey<_DetailsState>();
@@ -34,7 +35,10 @@ class _OnboardingState extends State<Onboarding> {
       if (updated == null) return;
       _profile = updated;
     }
-    setState(() => _step++);
+    setState(() {
+      _direction = 1;
+      _step++;
+    });
   }
 
   Future<void> _finish({bool purchase = false, bool restore = false}) async {
@@ -393,42 +397,48 @@ class _OnboardingState extends State<Onboarding> {
     ),
   );
 
+  Widget _page() => ApplePage(
+    title: _step == 5 ? 'CaloSnap Plus' : 'CaloSnap',
+    leading: _step == 0
+        ? null
+        : IconButton(
+            onPressed: _busy
+                ? null
+                : () => setState(() {
+                    _direction = -1;
+                    _step--;
+                    _notice = null;
+                  }),
+            tooltip: 'Back',
+            icon: const Icon(CupertinoIcons.chevron_left, size: 20),
+          ),
+    trailing: _step == 0
+        ? null
+        : Center(widthFactor: 1, child: Eyebrow('0$_step / 05')),
+    children: [
+      if (_step > 0) ...[
+        LinearProgressIndicator(
+          value: _step / 5,
+          minHeight: 5,
+          color: context.apple.orange,
+          backgroundColor: context.apple.orange.withValues(alpha: .15),
+          borderRadius: BorderRadius.circular(6),
+        ),
+        const SizedBox(height: AppleSpace.l),
+      ],
+      _content(),
+    ],
+  );
+
   @override
   Widget build(BuildContext context) => Scaffold(
     body: Column(
       children: [
         Expanded(
-          child: ApplePage(
-            key: ValueKey(_step),
-            title: _step == 5 ? 'CaloSnap Plus' : 'CaloSnap',
-            leading: _step == 0
-                ? null
-                : IconButton(
-                    onPressed: _busy
-                        ? null
-                        : () => setState(() {
-                            _step--;
-                            _notice = null;
-                          }),
-                    tooltip: 'Back',
-                    icon: const Icon(CupertinoIcons.chevron_left, size: 20),
-                  ),
-            trailing: _step == 0
-                ? null
-                : Center(widthFactor: 1, child: Eyebrow('0$_step / 05')),
-            children: [
-              if (_step > 0) ...[
-                LinearProgressIndicator(
-                  value: _step / 5,
-                  minHeight: 5,
-                  color: context.apple.orange,
-                  backgroundColor: context.apple.orange.withValues(alpha: .15),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                const SizedBox(height: AppleSpace.l),
-              ],
-              _content(),
-            ],
+          child: AppleContentTransition(
+            stage: _step,
+            direction: _direction,
+            child: _page(),
           ),
         ),
         SafeArea(
