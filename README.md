@@ -170,6 +170,6 @@ The suite covers calorie and macro calculations, streaks crossing calendar bound
 | Android | The debug APK and the light/dark preview flows were exercised on an Android emulator. The gallery includes the reminders sheet and Android home-screen widget. |
 | Firebase | The gallery uses sample results. Live anonymous auth, Firestore/Storage sync and rules, and AI photo estimates have not been verified against a configured project. |
 | Store billing | No live or sandbox Play Store or App Store transaction has been verified. See [Connect RevenueCat](#connect-revenuecat) for configuration. |
-| iOS | The gallery includes the iOS diary and widget in light and dark mode. The merged build has not been verified on iOS; physical device signing and store purchases still need testing. |
+| iOS | The no-key preview and both Home Screen widget sizes were verified on an iPhone 17 Simulator. Physical device signing and store purchases still need testing. |
 
 No repository-wide license is declared. The bundled Inter font has its own [SIL Open Font License](assets/fonts/OFL-Inter.txt).
