@@ -1,0 +1,7 @@
+<resources>
+    <color name="widget_card">#FFFFFFFF</color>
+    <color name="widget_label">#FF000000</color>
+    <color name="widget_secondary">#FF636366</color>
+    <color name="widget_accent">#FFFF9500</color>
+    <color name="widget_action">#FF984F00</color>
+</resources>

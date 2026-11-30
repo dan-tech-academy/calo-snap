@@ -32,7 +32,7 @@ CaloSnap is a photo-first food diary. Take a meal photo, review the estimated po
 
 ## Screenshots
 
-Android emulator captures. The review screen explicitly shows a **sample estimate**, not a response from live AI.
+Android emulator captures. Android and iOS share the same interface and follow the system light or dark appearance. The review screen explicitly shows a **sample estimate**, not a response from live AI.
 
 | Onboarding | Personalized plan | Subscription preview |
 | :---: | :---: | :---: |
@@ -41,6 +41,8 @@ Android emulator captures. The review screen explicitly shows a **sample estimat
 | Daily diary | Meal review (sample) | Pip | Weight chart |
 | :---: | :---: | :---: | :---: |
 | <img src="docs/screenshots/04-diary.png" width="190" alt="Calorie and macro diary"> | <img src="docs/screenshots/05-scan-result.png" width="190" alt="Sample meal nutrition estimate"> | <img src="docs/screenshots/06-pip.png" width="190" alt="Pip with the daily streak"> | <img src="docs/screenshots/07-weight.png" width="190" alt="Weekly weight chart"> |
+
+See also: [dark mode gallery](docs/screenshots/dark), [reminders sheet](docs/screenshots/08-reminders.png), and [Android home widget](docs/screenshots/09-widget.png).
 
 ## Run locally
 

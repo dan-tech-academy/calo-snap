@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -74,7 +75,8 @@ class _OnboardingState extends State<Onboarding> {
       const SizedBox(height: 10),
       Text(
         description,
-        style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: muted),
+        style: Theme.of(context).textTheme.bodyLarge
+            ?.copyWith(color: context.apple.secondary),
       ),
       const SizedBox(height: 22),
     ],
@@ -82,6 +84,7 @@ class _OnboardingState extends State<Onboarding> {
 
   Widget _content() {
     final target = _profile.target;
+    final c = context.apple;
     switch (_step) {
       case 0:
         return Column(
@@ -89,10 +92,10 @@ class _OnboardingState extends State<Onboarding> {
           children: [
             Container(
               width: double.infinity,
-              height: 245,
-              decoration: BoxDecoration(
-                color: mist,
-                borderRadius: BorderRadius.circular(34),
+              height: 206,
+              decoration: ShapeDecoration(
+                color: c.tint(c.orange),
+                shape: AppleShape.card,
               ),
               child: Stack(
                 alignment: Alignment.center,
@@ -105,10 +108,7 @@ class _OnboardingState extends State<Onboarding> {
                   Positioned(
                     top: 48,
                     right: 32,
-                    child: Icon(
-                      Icons.auto_awesome_rounded,
-                      color: ink.withValues(alpha: .7),
-                    ),
+                    child: Icon(CupertinoIcons.sparkles, color: c.action),
                   ),
                   const Positioned(
                     bottom: 23,
@@ -118,8 +118,8 @@ class _OnboardingState extends State<Onboarding> {
                   Container(
                     width: 170,
                     height: 170,
-                    decoration: const BoxDecoration(
-                      color: Colors.white,
+                    decoration: BoxDecoration(
+                      color: c.card,
                       shape: BoxShape.circle,
                     ),
                   ),
@@ -139,17 +139,11 @@ class _OnboardingState extends State<Onboarding> {
               'See what’s on your plate without typing it all out.',
             ),
             const Wrap(
-              spacing: 9,
-              runSpacing: 9,
+              spacing: AppleSpace.s,
+              runSpacing: AppleSpace.s,
               children: [
-                Chip(
-                  avatar: Icon(Icons.camera_alt_outlined, size: 17),
-                  label: Text('Photo logging'),
-                ),
-                Chip(
-                  avatar: Icon(Icons.eco_outlined, size: 17),
-                  label: Text('Daily habits'),
-                ),
+                _Benefit(CupertinoIcons.camera, 'Photo logging'),
+                _Benefit(CupertinoIcons.leaf_arrow_circlepath, 'Daily habits'),
               ],
             ),
           ],
@@ -253,21 +247,14 @@ class _OnboardingState extends State<Onboarding> {
               const SizedBox(height: 12),
               const Eyebrow('WEEKLY PACE'),
               const SizedBox(height: 8),
-              SegmentedButton<double>(
-                segments: [
-                  ButtonSegment(
-                    value: .25,
-                    label: Text(_imperial ? '0.55 lb' : '0.25 kg'),
-                  ),
-                  ButtonSegment(
-                    value: .45,
-                    label: Text(_imperial ? '0.99 lb' : '0.45 kg'),
-                  ),
-                ],
-                selected: {_profile.paceKg},
-                onSelectionChanged: (value) => setState(
-                  () => _profile = _profile.copyWith(paceKg: value.single),
-                ),
+              AppleSegments<double>(
+                labels: {
+                  .25: _imperial ? '0.55 lb' : '0.25 kg',
+                  .45: _imperial ? '0.99 lb' : '0.45 kg',
+                },
+                value: _profile.paceKg,
+                onChanged: (value) =>
+                    setState(() => _profile = _profile.copyWith(paceKg: value)),
               ),
             ],
           ],
@@ -282,22 +269,20 @@ class _OnboardingState extends State<Onboarding> {
               'A starting point built around your body, activity and goal.',
             ),
             SurfaceCard(
-              color: ink,
               child: SizedBox(
                 width: double.infinity,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Eyebrow('DAILY ENERGY TARGET', color: lime),
+                    Eyebrow('DAILY ENERGY TARGET', color: c.action),
                     const SizedBox(height: 8),
                     Text(
                       NumberFormat.decimalPattern('en').format(target.kcal),
-                      style: Theme.of(context).textTheme.headlineLarge
-                          ?.copyWith(color: Colors.white, fontSize: 61),
+                      style: Theme.of(context).textTheme.displaySmall,
                     ),
-                    const Text(
+                    Text(
                       'calories per day',
-                      style: TextStyle(color: Colors.white70),
+                      style: TextStyle(color: c.secondary),
                     ),
                   ],
                 ),
@@ -306,11 +291,11 @@ class _OnboardingState extends State<Onboarding> {
             const SizedBox(height: 12),
             Row(
               children: [
-                Expanded(child: _macro('Protein', target.protein, lavender)),
+                Expanded(child: _macro('Protein', target.protein, c.protein)),
                 const SizedBox(width: 8),
-                Expanded(child: _macro('Carbs', target.carbs, mist)),
+                Expanded(child: _macro('Carbs', target.carbs, c.blue)),
                 const SizedBox(width: 8),
-                Expanded(child: _macro('Fat', target.fat, peach)),
+                Expanded(child: _macro('Fat', target.fat, c.yellow)),
               ],
             ),
             const SizedBox(height: 20),
@@ -321,15 +306,15 @@ class _OnboardingState extends State<Onboarding> {
                   _profile.calorieFloorPreventsDeficit
                       ? 'The app’s minimum calorie target meets or exceeds your estimated maintenance needs. This plan does not provide an estimated calorie deficit.'
                       : 'Your calculated target was below the app’s minimum calorie target, so the minimum is shown instead.',
-                  style: const TextStyle(
-                    color: muted,
+                  style: TextStyle(
+                    color: c.secondary,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
-            const Text(
+            Text(
               'These are estimates for adults, not medical advice. Adjust as your needs change.',
-              style: TextStyle(color: muted),
+              style: TextStyle(color: c.secondary),
             ),
           ],
         );
@@ -343,19 +328,15 @@ class _OnboardingState extends State<Onboarding> {
               'See how CaloSnap Plus would fit into your daily routine.',
             ),
             const SurfaceCard(
-              color: lavender,
               child: Column(
                 children: [
+                  _Benefit(CupertinoIcons.camera, 'Photo-to-macro estimates'),
                   _Benefit(
-                    Icons.photo_camera_outlined,
-                    'Photo-to-macro estimates',
-                  ),
-                  _Benefit(
-                    Icons.insights_outlined,
+                    CupertinoIcons.chart_bar_alt_fill,
                     'Daily targets and weekly trends',
                   ),
                   _Benefit(
-                    Icons.eco_outlined,
+                    CupertinoIcons.leaf_arrow_circlepath,
                     'A pet that grows with your streak',
                   ),
                 ],
@@ -376,9 +357,9 @@ class _OnboardingState extends State<Onboarding> {
               onTap: () => setState(() => _plan = SubscriptionPlan.monthly),
             ),
             const SizedBox(height: 12),
-            const Text(
+            Text(
               'Preview pricing. No payment or trial starts in this build.',
-              style: TextStyle(color: muted),
+              style: TextStyle(color: c.secondary),
             ),
             TextButton(
               onPressed: _busy ? null : () => _finish(restore: true),
@@ -390,28 +371,39 @@ class _OnboardingState extends State<Onboarding> {
   }
 
   Widget _macro(String label, int grams, Color color) => SurfaceCard(
-    color: color,
-    padding: const EdgeInsets.all(12),
+    padding: const EdgeInsets.all(AppleSpace.m),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text('$grams g', style: Theme.of(context).textTheme.titleLarge),
-        Text(label, style: const TextStyle(color: muted)),
+        const SizedBox(height: AppleSpace.xs),
+        Row(
+          children: [
+            Icon(CupertinoIcons.circle_fill, size: 7, color: color),
+            const SizedBox(width: AppleSpace.xs),
+            Flexible(
+              child: Text(
+                label,
+                style: TextStyle(color: context.apple.secondary),
+              ),
+            ),
+          ],
+        ),
       ],
     ),
   );
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(
-      child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 4, 22, 8),
-            child: Row(
-              children: [
-                if (_step > 0)
-                  IconButton(
+    body: Column(
+      children: [
+        Expanded(
+          child: ApplePage(
+            key: ValueKey(_step),
+            title: _step == 5 ? 'CaloSnap Plus' : 'CaloSnap',
+            leading: _step == 0
+                ? null
+                : IconButton(
                     onPressed: _busy
                         ? null
                         : () => setState(() {
@@ -419,72 +411,67 @@ class _OnboardingState extends State<Onboarding> {
                             _notice = null;
                           }),
                     tooltip: 'Back',
-                    icon: const Icon(Icons.arrow_back),
-                  )
-                else
-                  const Padding(
-                    padding: EdgeInsets.all(9),
-                    child: Icon(Icons.center_focus_strong_rounded),
+                    icon: const Icon(CupertinoIcons.chevron_left, size: 20),
                   ),
-                Text('CaloSnap', style: Theme.of(context).textTheme.titleLarge),
-                const Spacer(),
-                if (_step > 0) Eyebrow('0$_step / 05'),
-              ],
-            ),
-          ),
-          if (_step > 0)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 22),
-              child: LinearProgressIndicator(
-                value: _step / 5,
-                color: ink,
-                backgroundColor: mist,
-                borderRadius: BorderRadius.circular(6),
-              ),
-            ),
-          Expanded(
-            child: ListView(
-              key: ValueKey(_step),
-              padding: const EdgeInsets.fromLTRB(22, 18, 22, 12),
-              children: [_content()],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(22, 6, 22, 10),
-            child: Column(
-              children: [
-                if (_notice case final notice?)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Semantics(
-                      liveRegion: true,
-                      child: Text(notice, textAlign: TextAlign.center),
-                    ),
-                  ),
-                PrimaryButton(
-                  switch (_step) {
-                    0 => 'Get started',
-                    3 => 'Build my plan',
-                    5 => 'Start 3-day free trial',
-                    _ => 'Continue',
-                  },
-                  icon: _step == 5
-                      ? Icons.auto_awesome
-                      : Icons.arrow_forward_rounded,
-                  onPressed: _busy
-                      ? null
-                      : (_step == 5 ? () => _finish(purchase: true) : _forward),
+            trailing: _step == 0
+                ? null
+                : Center(widthFactor: 1, child: Eyebrow('0$_step / 05')),
+            children: [
+              if (_step > 0) ...[
+                LinearProgressIndicator(
+                  value: _step / 5,
+                  minHeight: 5,
+                  color: context.apple.orange,
+                  backgroundColor: context.apple.orange.withValues(alpha: .15),
+                  borderRadius: BorderRadius.circular(6),
                 ),
-                if (_step == 5)
-                  TextButton(
-                    onPressed: _busy ? null : () => _finish(),
-                    child: const Text('Continue in preview'),
-                  ),
+                const SizedBox(height: AppleSpace.l),
               ],
-            ),
+              _content(),
+            ],
           ),
-        ],
-      ),
+        ),
+        SafeArea(
+          top: false,
+          minimum: const EdgeInsets.fromLTRB(
+            AppleSpace.inset,
+            AppleSpace.s,
+            AppleSpace.inset,
+            AppleSpace.m,
+          ),
+          child: Column(
+            children: [
+              if (_notice case final notice?)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text(notice, textAlign: TextAlign.center),
+                  ),
+                ),
+              PrimaryButton(
+                switch (_step) {
+                  0 => 'Get started',
+                  3 => 'Build my plan',
+                  5 => 'Start 3-day free trial',
+                  _ => 'Continue',
+                },
+                icon: _step == 5
+                    ? CupertinoIcons.sparkles
+                    : CupertinoIcons.arrow_right,
+                onPressed: _busy
+                    ? null
+                    : (_step == 5 ? () => _finish(purchase: true) : _forward),
+              ),
+              if (_step == 5)
+                TextButton(
+                  onPressed: _busy ? null : () => _finish(),
+                  child: const Text('Continue in preview'),
+                ),
+            ],
+          ),
+        ),
+      ],
     ),
   );
 }
@@ -630,22 +617,16 @@ class _DetailsState extends State<_Details> {
       children: [
         const Eyebrow('SEX USED FOR ENERGY ESTIMATE'),
         const SizedBox(height: 8),
-        SegmentedButton<Sex>(
-          segments: const [
-            ButtonSegment(value: Sex.female, label: Text('Female')),
-            ButtonSegment(value: Sex.male, label: Text('Male')),
-          ],
-          selected: {_sex},
-          onSelectionChanged: (value) => setState(() => _sex = value.single),
+        AppleSegments<Sex>(
+          labels: const {Sex.female: 'Female', Sex.male: 'Male'},
+          value: _sex,
+          onChanged: (value) => setState(() => _sex = value),
         ),
         const SizedBox(height: 16),
-        SegmentedButton<bool>(
-          segments: const [
-            ButtonSegment(value: false, label: Text('Metric')),
-            ButtonSegment(value: true, label: Text('US units')),
-          ],
-          selected: {_imperial},
-          onSelectionChanged: (value) => _units(value.single),
+        AppleSegments<bool>(
+          labels: const {false: 'Metric', true: 'US units'},
+          value: _imperial,
+          onChanged: _units,
         ),
         const SizedBox(height: 16),
         Row(

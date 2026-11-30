@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:calosnap/design.dart';
 import 'package:calosnap/diary_store.dart';
 import 'package:calosnap/main.dart';
 import 'package:calosnap/nutrition.dart';
 import 'package:calosnap/purchases.dart';
 import 'package:calosnap/scan_screen.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart';
@@ -67,6 +69,32 @@ class _LostPhotoPicker extends ImagePicker {
 }
 
 void main() {
+  testWidgets('the diary uses system brightness and the Apple palette', (
+    tester,
+  ) async {
+    final dispatcher = tester.binding.platformDispatcher;
+    dispatcher.platformBrightnessTestValue = Brightness.dark;
+    addTearDown(dispatcher.clearPlatformBrightnessTestValue);
+    final store = _ResumeDiaryStore(_MemoryPreferences());
+    await store.completeOnboarding(const Profile());
+    await tester.pumpWidget(
+      CaloSnap(
+        store: store,
+        startup: store.load(),
+        purchases: PreviewPurchaseService(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final diary = tester.element(find.byType(ApplePage).first);
+    expect(diary.apple.background, const Color(0xFF000000));
+    expect(diary.apple.orange, const Color(0xFFFF9F0A));
+    dispatcher.platformBrightnessTestValue = Brightness.light;
+    await tester.pumpAndSettle();
+    expect(diary.apple.background, const Color(0xFFF2F2F7));
+    expect(diary.apple.orange, const Color(0xFFFF9500));
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('shows a recovered photo even if clearing its source fails', (
     tester,
   ) async {
@@ -174,7 +202,10 @@ void main() {
         findsOneWidget,
       );
       await tap('Continue in preview');
-      expect(find.text('Today’s diary'), findsOneWidget);
+      final navigation = tester.widget<CupertinoSliverNavigationBar>(
+        find.byType(CupertinoSliverNavigationBar).first,
+      );
+      expect((navigation.largeTitle as Text).data, 'Today’s diary');
 
       await tap('Log meal');
       await tap('Try a sample estimate');

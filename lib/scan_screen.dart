@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -206,9 +207,9 @@ class _ScanScreenState extends State<ScanScreen> {
 
   Future<void> _editPortion(int index) async {
     final dish = _dishes[index];
-    final grams = await showDialog<int>(
-      context: context,
-      builder: (context) => _PortionDialog(dish: dish),
+    final grams = await showAppleSheet<int>(
+      context,
+      (context) => _PortionDialog(dish: dish),
     );
     if (mounted && grams != null) {
       setState(() => _dishes[index] = _base[index].withGrams(grams));
@@ -216,9 +217,9 @@ class _ScanScreenState extends State<ScanScreen> {
   }
 
   Future<void> _addDish() async {
-    final dish = await showDialog<Dish>(
-      context: context,
-      builder: (context) => const _DishDialog(),
+    final dish = await showAppleSheet<Dish>(
+      context,
+      (context) => const _DishDialog(),
     );
     if (mounted && dish != null) {
       setState(() {
@@ -259,192 +260,209 @@ class _ScanScreenState extends State<ScanScreen> {
       (sum, dish) => sum + dish.nutrition,
     );
     final reviewing = _dishes.isNotEmpty;
+    final c = context.apple;
     return Scaffold(
-      appBar: AppBar(title: Text(reviewing ? 'Review meal' : 'Log a meal')),
-      body: SafeArea(
-        child: Column(
-          children: [
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(22, 12, 22, 16),
-                children: [
-                  Eyebrow(
-                    _sample
-                        ? 'SAMPLE ESTIMATE · NOT LIVE AI'
-                        : reviewing
-                        ? 'PORTIONS & NUTRITION'
-                        : 'PHOTO FOOD LOG',
+      body: Column(
+        children: [
+          Expanded(
+            child: ApplePage(
+              title: reviewing ? 'On your plate.' : 'Snap your meal.',
+              showBack: true,
+              children: [
+                Eyebrow(
+                  _sample
+                      ? 'SAMPLE ESTIMATE · NOT LIVE AI'
+                      : reviewing
+                      ? 'PORTIONS & NUTRITION'
+                      : 'PHOTO FOOD LOG',
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  _sample
+                      ? 'Try editing portions with this example. No photo was analyzed.'
+                      : reviewing
+                      ? 'Check each portion before adding it to your diary.'
+                      : 'Use a clear photo that shows the whole plate, or add a dish manually.',
+                  style: TextStyle(color: c.secondary),
+                ),
+                const SizedBox(height: 18),
+                if (_recovered)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Text(
+                      'Recovered photo · logs to ${DateFormat.yMMMd('en_US').format(_day)}.',
+                      style: TextStyle(color: c.secondary),
+                    ),
                   ),
-                  const SizedBox(height: 10),
-                  Text(
-                    reviewing ? 'On your plate.' : 'Snap your meal.',
-                    style: Theme.of(context).textTheme.headlineLarge,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    _sample
-                        ? 'Try editing portions with this example. No photo was analyzed.'
-                        : reviewing
-                        ? 'Check each portion before adding it to your diary.'
-                        : 'Use a clear photo that shows the whole plate, or add a dish manually.',
-                    style: const TextStyle(color: muted),
-                  ),
-                  const SizedBox(height: 18),
-                  if (_recovered)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: Text(
-                        'Recovered photo · logs to ${DateFormat.yMMMd('en_US').format(_day)}.',
-                        style: const TextStyle(color: muted),
+                if (_photo != null)
+                  ClipPath(
+                    clipper: const ShapeBorderClipper(shape: AppleShape.card),
+                    child: Image.memory(
+                      _photo!,
+                      height: 155,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stack) => const SizedBox(
+                        height: 60,
+                        child: Center(child: Text('Preview not available')),
                       ),
                     ),
-                  if (_photo != null)
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(22),
-                      child: Image.memory(
-                        _photo!,
-                        height: 155,
-                        fit: BoxFit.cover,
-                        errorBuilder: (context, error, stack) => const SizedBox(
-                          height: 60,
-                          child: Center(child: Text('Preview not available')),
+                  ),
+                if (_message != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: SurfaceCard(
+                      color: c.tint(c.orange),
+                      child: Text(_message!),
+                    ),
+                  ),
+                if (_busy) const Center(child: CupertinoActivityIndicator()),
+                if (!reviewing) ...[
+                  SurfaceCard(
+                    child: Column(
+                      children: [
+                        Icon(
+                          CupertinoIcons.viewfinder,
+                          size: 62,
+                          color: c.action,
                         ),
-                      ),
+                        const SizedBox(height: 14),
+                        PrimaryButton(
+                          'Take a photo',
+                          icon: CupertinoIcons.camera,
+                          onPressed: _busy
+                              ? null
+                              : () => _pick(ImageSource.camera),
+                        ),
+                        TextButton.icon(
+                          onPressed: _busy
+                              ? null
+                              : () => _pick(ImageSource.gallery),
+                          icon: const Icon(CupertinoIcons.photo_on_rectangle),
+                          label: const Text('Choose from gallery'),
+                        ),
+                      ],
                     ),
-                  if (_message != null)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: SurfaceCard(color: peach, child: Text(_message!)),
+                  ),
+                  if (widget.store.analyzer == null)
+                    TextButton(
+                      onPressed: _busy ? null : _showSample,
+                      child: const Text('Try a sample estimate'),
                     ),
-                  if (_busy) const LinearProgressIndicator(),
-                  if (!reviewing) ...[
-                    SurfaceCard(
-                      color: mist,
-                      child: Column(
-                        children: [
-                          const Icon(Icons.center_focus_weak_rounded, size: 62),
-                          const SizedBox(height: 14),
-                          PrimaryButton(
-                            'Take a photo',
-                            icon: Icons.camera_alt_outlined,
-                            onPressed: _busy
-                                ? null
-                                : () => _pick(ImageSource.camera),
+                ] else ...[
+                  SurfaceCard(
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: _stat('${totals.kcal}', 'kcal', c.orange),
+                        ),
+                        Expanded(
+                          child: _stat(
+                            '${totals.protein} g',
+                            'Protein',
+                            c.protein,
                           ),
-                          TextButton.icon(
-                            onPressed: _busy
-                                ? null
-                                : () => _pick(ImageSource.gallery),
-                            icon: const Icon(Icons.photo_library_outlined),
-                            label: const Text('Choose from gallery'),
-                          ),
-                        ],
-                      ),
+                        ),
+                        Expanded(
+                          child: _stat('${totals.carbs} g', 'Carbs', c.blue),
+                        ),
+                        Expanded(
+                          child: _stat('${totals.fat} g', 'Fat', c.yellow),
+                        ),
+                      ],
                     ),
-                    if (widget.store.analyzer == null)
-                      TextButton(
-                        onPressed: _busy ? null : _showSample,
-                        child: const Text('Try a sample estimate'),
-                      ),
-                  ] else ...[
+                  ),
+                  const SizedBox(height: 16),
+                  for (var i = 0; i < _dishes.length; i++) ...[
                     SurfaceCard(
-                      color: mist,
                       child: Row(
                         children: [
-                          Expanded(child: _stat('${totals.kcal}', 'kcal')),
                           Expanded(
-                            child: _stat('${totals.protein} g', 'Protein'),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  _dishes[i].name,
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .titleMedium,
+                                ),
+                                Text(
+                                  '${_dishes[i].grams} g · ${_dishes[i].nutrition.kcal} kcal',
+                                  style: TextStyle(color: c.secondary),
+                                ),
+                              ],
+                            ),
                           ),
-                          Expanded(child: _stat('${totals.carbs} g', 'Carbs')),
-                          Expanded(child: _stat('${totals.fat} g', 'Fat')),
+                          IconButton(
+                            onPressed: _busy ? null : () => _editPortion(i),
+                            icon: const Icon(CupertinoIcons.pencil),
+                            tooltip: 'Edit portion',
+                          ),
+                          IconButton(
+                            onPressed: _busy
+                                ? null
+                                : () => setState(() {
+                                    _dishes.removeAt(i);
+                                    _base.removeAt(i);
+                                  }),
+                            icon: const Icon(CupertinoIcons.xmark),
+                            tooltip: 'Remove dish',
+                          ),
                         ],
                       ),
                     ),
-                    const SizedBox(height: 16),
-                    for (var i = 0; i < _dishes.length; i++) ...[
-                      SurfaceCard(
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    _dishes[i].name,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .titleMedium,
-                                  ),
-                                  Text(
-                                    '${_dishes[i].grams} g · ${_dishes[i].nutrition.kcal} kcal',
-                                    style: const TextStyle(color: muted),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            IconButton(
-                              onPressed: _busy ? null : () => _editPortion(i),
-                              icon: const Icon(Icons.edit_outlined),
-                              tooltip: 'Edit portion',
-                            ),
-                            IconButton(
-                              onPressed: _busy
-                                  ? null
-                                  : () => setState(() {
-                                      _dishes.removeAt(i);
-                                      _base.removeAt(i);
-                                    }),
-                              icon: const Icon(Icons.close),
-                              tooltip: 'Remove dish',
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 7),
-                    ],
-                    DropdownButtonFormField<MealType>(
-                      initialValue: _type,
-                      decoration: const InputDecoration(labelText: 'Meal'),
-                      items: MealType.values
-                          .map(
-                            (type) => DropdownMenuItem(
-                              value: type,
-                              child: Text(type.label),
-                            ),
-                          )
-                          .toList(),
-                      onChanged: _busy
-                          ? null
-                          : (value) => setState(() => _type = value!),
-                    ),
+                    const SizedBox(height: 7),
                   ],
-                  TextButton.icon(
-                    onPressed: _busy ? null : _addDish,
-                    icon: const Icon(Icons.add),
-                    label: const Text('Add a dish manually'),
+                  const Eyebrow('MEAL'),
+                  const SizedBox(height: AppleSpace.s),
+                  IgnorePointer(
+                    ignoring: _busy,
+                    child: AppleSegments<MealType>(
+                      labels: {
+                        for (final type in MealType.values) type: type.label,
+                      },
+                      value: _type,
+                      onChanged: (value) => setState(() => _type = value),
+                    ),
                   ),
                 ],
+                TextButton.icon(
+                  onPressed: _busy ? null : _addDish,
+                  icon: const Icon(CupertinoIcons.add),
+                  label: const Text('Add a dish manually'),
+                ),
+              ],
+            ),
+          ),
+          if (reviewing)
+            SafeArea(
+              top: false,
+              minimum: const EdgeInsets.fromLTRB(
+                AppleSpace.inset,
+                0,
+                AppleSpace.inset,
+                AppleSpace.m,
+              ),
+              child: PrimaryButton(
+                _sample ? 'Log sample meal' : 'Save to diary',
+                icon: Icons.check,
+                onPressed: _busy ? null : _save,
               ),
             ),
-            if (reviewing)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(22, 0, 22, 10),
-                child: PrimaryButton(
-                  _sample ? 'Log sample meal' : 'Save to diary',
-                  icon: Icons.check,
-                  onPressed: _busy ? null : _save,
-                ),
-              ),
-          ],
-        ),
+        ],
       ),
     );
   }
 
-  Widget _stat(String amount, String label) => Column(
+  Widget _stat(String amount, String label, Color accent) => Column(
     children: [
+      Icon(CupertinoIcons.circle_fill, size: 7, color: accent),
+      const SizedBox(height: AppleSpace.xs),
       Text(amount, style: Theme.of(context).textTheme.titleMedium),
-      Text(label, style: const TextStyle(color: muted, fontSize: 12)),
+      Text(
+        label,
+        style: TextStyle(color: context.apple.secondary, fontSize: 12),
+      ),
     ],
   );
 }
@@ -468,26 +486,20 @@ class _PortionDialogState extends State<_PortionDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: Text(widget.dish.name),
+  Widget build(BuildContext context) => AppleFormSheet(
+    title: widget.dish.name,
     content: Form(
       key: _form,
       child: _numberField(_grams, 'Portion (g)', min: 1, max: 2000),
     ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Cancel'),
-      ),
-      FilledButton(
-        onPressed: () {
-          if (_form.currentState!.validate()) {
-            Navigator.pop(context, int.parse(_grams.text.trim()));
-          }
-        },
-        child: const Text('Update'),
-      ),
-    ],
+    action: PrimaryButton(
+      'Update',
+      onPressed: () {
+        if (_form.currentState!.validate()) {
+          Navigator.pop(context, int.parse(_grams.text.trim()));
+        }
+      },
+    ),
   );
 }
 
@@ -516,9 +528,8 @@ class _DishDialogState extends State<_DishDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Add a dish'),
-    scrollable: true,
+  Widget build(BuildContext context) => AppleFormSheet(
+    title: 'Add a dish',
     content: Form(
       key: _form,
       child: Column(
@@ -548,32 +559,26 @@ class _DishDialogState extends State<_DishDialog> {
         ],
       ),
     ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Cancel'),
-      ),
-      FilledButton(
-        onPressed: () {
-          if (!_form.currentState!.validate()) return;
-          int number(TextEditingController c) => int.parse(c.text.trim());
-          Navigator.pop(
-            context,
-            Dish(
-              _name.text.trim(),
-              number(_grams),
-              Nutrition(
-                number(_kcal),
-                number(_protein),
-                number(_carbs),
-                number(_fat),
-              ),
+    action: PrimaryButton(
+      'Add dish',
+      onPressed: () {
+        if (!_form.currentState!.validate()) return;
+        int number(TextEditingController c) => int.parse(c.text.trim());
+        Navigator.pop(
+          context,
+          Dish(
+            _name.text.trim(),
+            number(_grams),
+            Nutrition(
+              number(_kcal),
+              number(_protein),
+              number(_carbs),
+              number(_fat),
             ),
-          );
-        },
-        child: const Text('Add dish'),
-      ),
-    ],
+          ),
+        );
+      },
+    ),
   );
 }
 
