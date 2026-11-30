@@ -8,19 +8,24 @@ import 'design.dart';
 import 'diary_store.dart';
 import 'meal_analysis.dart';
 import 'nutrition.dart';
+import 'purchases.dart';
 
 class ScanScreen extends StatefulWidget {
   const ScanScreen({
     required this.store,
     required this.day,
     required this.mealType,
+    required this.purchases,
     this.imagePicker,
+    this.onUpgrade,
     super.key,
   });
   final DiaryStore store;
   final DateTime day;
   final MealType mealType;
+  final PurchaseService purchases;
   final ImagePicker? imagePicker;
+  final Future<void> Function()? onUpgrade;
 
   @override
   State<ScanScreen> createState() => _ScanScreenState();
@@ -38,6 +43,7 @@ class _ScanScreenState extends State<ScanScreen> {
   bool _sample = false;
   int _sampleRevision = 0;
   bool _recovered = false;
+  bool _recoveryStarted = false;
   String? _message;
 
   bool get _canRecover =>
@@ -46,7 +52,23 @@ class _ScanScreenState extends State<ScanScreen> {
   @override
   void initState() {
     super.initState();
-    if (_canRecover) {
+    widget.purchases.addListener(_updateAccess);
+    _maybeRecover();
+  }
+
+  @override
+  void dispose() {
+    widget.purchases.removeListener(_updateAccess);
+    super.dispose();
+  }
+
+  void _updateAccess() {
+    setState(_maybeRecover);
+  }
+
+  void _maybeRecover() {
+    if (_canRecover && widget.purchases.hasPro && !_recoveryStarted && !_busy) {
+      _recoveryStarted = true;
       _busy = true;
       _recoverPhoto();
     }
@@ -56,7 +78,7 @@ class _ScanScreenState extends State<ScanScreen> {
     try {
       final store = widget.store;
       final source = await store.readPhotoSource();
-      if (source == null || !mounted) return;
+      if (source == null || !mounted || !widget.purchases.hasPro) return;
       final result = await _picker.retrieveLostData();
       try {
         await store.clearPhotoSource();
@@ -91,6 +113,7 @@ class _ScanScreenState extends State<ScanScreen> {
   }
 
   Future<void> _pick(ImageSource source) async {
+    if (!widget.purchases.hasPro) return;
     setState(() {
       _busy = true;
       _message = null;
@@ -102,6 +125,7 @@ class _ScanScreenState extends State<ScanScreen> {
       if (_canRecover) await store.recordPhotoSource(day, type);
       final XFile? file;
       try {
+        if (!mounted || !widget.purchases.hasPro) return;
         file = await _picker.pickImage(
           source: source,
           maxWidth: 1600,
@@ -131,8 +155,9 @@ class _ScanScreenState extends State<ScanScreen> {
     required MealType type,
     bool recovered = false,
   }) async {
+    if (!widget.purchases.hasPro) return;
     final bytes = await file.readAsBytes();
-    if (!mounted) return;
+    if (!mounted || !widget.purchases.hasPro) return;
     final mime = _imageType(bytes, file.mimeType);
     setState(() {
       _day = day;
@@ -262,13 +287,19 @@ class _ScanScreenState extends State<ScanScreen> {
       (sum, dish) => sum + dish.nutrition,
     );
     final reviewing = _dishes.isNotEmpty;
+    final hasPro = widget.purchases.hasPro;
+    final preview = widget.purchases.isPreview;
     final c = context.apple;
     return _withTransition(
       Column(
         children: [
           Expanded(
             child: ApplePage(
-              title: reviewing ? 'On your plate.' : 'Snap your meal.',
+              title: reviewing
+                  ? 'On your plate.'
+                  : hasPro || preview
+                  ? 'Snap your meal.'
+                  : 'Log your meal.',
               showBack: true,
               children: [
                 Eyebrow(
@@ -276,7 +307,9 @@ class _ScanScreenState extends State<ScanScreen> {
                       ? 'SAMPLE ESTIMATE · NOT LIVE AI'
                       : reviewing
                       ? 'PORTIONS & NUTRITION'
-                      : 'PHOTO FOOD LOG',
+                      : hasPro || preview
+                      ? 'PHOTO FOOD LOG'
+                      : 'FOOD LOG',
                 ),
                 const SizedBox(height: 8),
                 Text(
@@ -284,7 +317,9 @@ class _ScanScreenState extends State<ScanScreen> {
                       ? 'Try editing portions with this example. No photo was analyzed.'
                       : reviewing
                       ? 'Check each portion before adding it to your diary.'
-                      : 'Use a clear photo that shows the whole plate, or add a dish manually.',
+                      : hasPro
+                      ? 'Use a clear photo that shows the whole plate, or add a dish manually.'
+                      : 'Add a dish manually, or use CaloSnap Plus to scan a photo.',
                   style: TextStyle(color: c.secondary),
                 ),
                 const SizedBox(height: 18),
@@ -319,33 +354,42 @@ class _ScanScreenState extends State<ScanScreen> {
                   ),
                 if (_busy) const Center(child: CupertinoActivityIndicator()),
                 if (!reviewing) ...[
-                  SurfaceCard(
-                    child: Column(
-                      children: [
-                        Icon(
-                          CupertinoIcons.viewfinder,
-                          size: 62,
-                          color: c.action,
-                        ),
-                        const SizedBox(height: 14),
-                        PrimaryButton(
-                          'Take a photo',
-                          icon: CupertinoIcons.camera,
-                          onPressed: _busy
-                              ? null
-                              : () => _pick(ImageSource.camera),
-                        ),
-                        TextButton.icon(
-                          onPressed: _busy
-                              ? null
-                              : () => _pick(ImageSource.gallery),
-                          icon: const Icon(CupertinoIcons.photo_on_rectangle),
-                          label: const Text('Choose from gallery'),
-                        ),
-                      ],
+                  if (hasPro)
+                    SurfaceCard(
+                      child: Column(
+                        children: [
+                          Icon(
+                            CupertinoIcons.viewfinder,
+                            size: 62,
+                            color: c.action,
+                          ),
+                          const SizedBox(height: 14),
+                          PrimaryButton(
+                            'Take a photo',
+                            icon: CupertinoIcons.camera,
+                            onPressed: _busy
+                                ? null
+                                : () => _pick(ImageSource.camera),
+                          ),
+                          TextButton.icon(
+                            onPressed: _busy
+                                ? null
+                                : () => _pick(ImageSource.gallery),
+                            icon: const Icon(CupertinoIcons.photo_on_rectangle),
+                            label: const Text('Choose from gallery'),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  if (widget.store.analyzer == null)
+                  if (!hasPro && !preview && widget.onUpgrade != null)
+                    SurfaceCard(
+                      child: PrimaryButton(
+                        'View CaloSnap Plus',
+                        icon: CupertinoIcons.sparkles,
+                        onPressed: _busy ? null : widget.onUpgrade,
+                      ),
+                    ),
+                  if (preview || (hasPro && widget.store.analyzer == null))
                     TextButton(
                       onPressed: _busy ? null : _showSample,
                       child: const Text('Try a sample estimate'),

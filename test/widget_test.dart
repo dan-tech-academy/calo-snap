@@ -6,6 +6,7 @@ import 'package:calosnap/diary_store.dart';
 import 'package:calosnap/habit_services.dart';
 import 'package:calosnap/main.dart';
 import 'package:calosnap/nutrition.dart';
+import 'package:calosnap/paywall.dart';
 import 'package:calosnap/purchases.dart';
 import 'package:calosnap/scan_screen.dart';
 import 'package:calosnap/weight_screen.dart';
@@ -56,6 +57,47 @@ class _FakeReminders extends MealReminders {
   }
 }
 
+class _FakePurchases extends PurchaseService {
+  _FakePurchases([this._active = false]);
+
+  bool _active;
+  PurchaseOutcome nextPurchase = PurchaseOutcome.cancelled;
+  SubscriptionPlan? purchasedPlan;
+  int manageCount = 0;
+
+  @override
+  bool get hasPro => _active;
+
+  void setPro(bool active) {
+    _active = active;
+    notifyListeners();
+  }
+
+  @override
+  Future<Map<SubscriptionPlan, SubscriptionOffer>> loadOffers() async => const {
+    SubscriptionPlan.yearly: SubscriptionOffer('€38.99'),
+    SubscriptionPlan.monthly: SubscriptionOffer('€6.99', trial: '1 week'),
+  };
+
+  @override
+  Future<PurchaseOutcome> subscribe(SubscriptionPlan plan) async {
+    purchasedPlan = plan;
+    if (nextPurchase == PurchaseOutcome.active) setPro(true);
+    return nextPurchase;
+  }
+
+  @override
+  Future<PurchaseOutcome> restore() async {
+    setPro(true);
+    return PurchaseOutcome.active;
+  }
+
+  @override
+  Future<void> manageSubscription() async {
+    manageCount++;
+  }
+}
+
 class _DelayedPreferences extends _MemoryPreferences {
   final ready = Completer<void>();
 
@@ -88,6 +130,74 @@ class _LostPhotoPicker extends ImagePicker {
 }
 
 void main() {
+  testWidgets(
+    'paywall displays localized offers and handles cancellation, pending and restore',
+    (tester) async {
+      final purchases = _FakePurchases();
+      var unlocked = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: PurchasePaywall(
+            purchases: purchases,
+            onUnlocked: () async {
+              unlocked++;
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Yearly · €38.99 / year'), findsOneWidget);
+      expect(find.text('Subscribe'), findsOneWidget);
+      await tester.tap(find.text('Monthly · €6.99 / month'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Start 1-week free trial'));
+      await tester.pumpAndSettle();
+      expect(purchases.purchasedPlan, SubscriptionPlan.monthly);
+      expect(unlocked, 0);
+      purchases.nextPurchase = PurchaseOutcome.pending;
+      await tester.tap(find.text('Start 1-week free trial'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Payment pending. Pro opens after approval.'),
+        findsOneWidget,
+      );
+      expect(unlocked, 0);
+      await tester.tap(find.text('Restore purchases'));
+      await tester.pumpAndSettle();
+      expect(unlocked, 1);
+    },
+  );
+
+  testWidgets('manual logging stays free and camera follows live entitlement', (
+    tester,
+  ) async {
+    final store = _ResumeDiaryStore(_MemoryPreferences());
+    final purchases = _FakePurchases();
+    await store.completeOnboarding(const Profile());
+    await tester.pumpWidget(
+      CaloSnap(store: store, startup: store.load(), purchases: purchases),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Manage subscription'));
+    await tester.pumpAndSettle();
+    expect(purchases.manageCount, 1);
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Log meal'));
+    await tester.pumpAndSettle();
+    expect(find.text('Add a dish manually'), findsOneWidget);
+    expect(find.text('Take a photo'), findsNothing);
+    purchases.setPro(true);
+    await tester.pumpAndSettle();
+    expect(find.text('Take a photo'), findsOneWidget);
+    purchases.setPro(false);
+    await tester.pumpAndSettle();
+    expect(find.text('Take a photo'), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('the bundled Inter OFL is registered with Flutter', (
     tester,
   ) async {
@@ -259,6 +369,7 @@ void main() {
           store: store,
           day: today,
           mealType: MealType.lunch,
+          purchases: _FakePurchases(true),
           imagePicker: _LostPhotoPicker(),
         ),
       ),
@@ -278,7 +389,12 @@ void main() {
     await store.recordPhotoSource(sourceDay, MealType.dinner);
     await tester.pumpWidget(
       MaterialApp(
-        home: ScanScreen(store: store, day: today, mealType: MealType.lunch),
+        home: ScanScreen(
+          store: store,
+          day: today,
+          mealType: MealType.lunch,
+          purchases: _FakePurchases(true),
+        ),
       ),
     );
     await tester.pumpWidget(const SizedBox.shrink());
@@ -365,12 +481,9 @@ void main() {
       await tap('Continue');
       await tap('Start 3-day free trial');
       expect(
-        find.text(
-          'Store billing is not connected. No charge or trial was started.',
-        ),
+        find.text('Preview only. No purchase or trial started.'),
         findsOneWidget,
       );
-      await tap('Continue in preview');
       final navigation = tester.widget<CupertinoSliverNavigationBar>(
         find.byType(CupertinoSliverNavigationBar).first,
       );
