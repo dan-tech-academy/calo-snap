@@ -98,37 +98,56 @@ void main() {
     );
   });
 
-  testWidgets('Done saves reminder edits and closes only after success', (
-    tester,
-  ) async {
-    final reminders = _FakeReminders();
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: Builder(
-            builder: (context) => TextButton(
-              onPressed: () => showAppleSheet<void>(
-                context,
-                (_) => ReminderScreen(reminders: reminders),
+  testWidgets(
+    'Done saves reminder edits, but does not resave unchanged settings',
+    (tester) async {
+      final reminders = _FakeReminders();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => showAppleSheet<void>(
+                  context,
+                  (_) => ReminderScreen(reminders: reminders),
+                ),
+                child: const Text('Open reminders'),
               ),
-              child: const Text('Open reminders'),
             ),
           ),
         ),
-      ),
-    );
-    await tester.tap(find.text('Open reminders'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byType(CupertinoSwitch));
-    await tester.tap(find.text('Done'));
-    await tester.pumpAndSettle();
-    expect(reminders.savedEnabled, isTrue);
-    expect(find.textContaining('Allow notifications'), findsOneWidget);
-    reminders.canSave = true;
-    await tester.tap(find.text('Done'));
-    await tester.pumpAndSettle();
-    expect(find.text('Meal reminders'), findsNothing);
-  });
+      );
+      await tester.tap(find.text('Open reminders'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+      expect(find.text('Meal reminders'), findsNothing);
+      expect(reminders.savedEnabled, isNull);
+
+      await tester.tap(find.text('Open reminders'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(CupertinoSwitch));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(CupertinoSwitch));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+      expect(find.text('Meal reminders'), findsNothing);
+      expect(reminders.savedEnabled, isNull);
+
+      await tester.tap(find.text('Open reminders'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(CupertinoSwitch));
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+      expect(reminders.savedEnabled, isTrue);
+      expect(find.textContaining('Allow notifications'), findsOneWidget);
+      reminders.canSave = true;
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+      expect(find.text('Meal reminders'), findsNothing);
+    },
+  );
 
   testWidgets('the reminder label toggles the accessible switch row', (
     tester,

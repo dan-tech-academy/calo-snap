@@ -150,6 +150,8 @@ class ReminderScreen extends StatefulWidget {
 class _ReminderScreenState extends State<ReminderScreen> {
   bool _enabled = false;
   List<int> _minutes = List.of(_defaultTimes);
+  bool _savedEnabled = false;
+  List<int> _savedMinutes = _defaultTimes;
   bool _busy = true;
   String? _notice;
 
@@ -166,6 +168,7 @@ class _ReminderScreenState extends State<ReminderScreen> {
         setState(() {
           _enabled = enabled;
           _minutes = times;
+          _rememberSavedSettings();
         });
       }
     } catch (_) {
@@ -185,6 +188,7 @@ class _ReminderScreenState extends State<ReminderScreen> {
     try {
       final success = await widget.reminders.configure(_enabled, _minutes);
       if (mounted) {
+        if (success) _rememberSavedSettings();
         if (success &&
             dismissOnSuccess &&
             ModalRoute.of(context)?.isCurrent == true) {
@@ -215,6 +219,19 @@ class _ReminderScreenState extends State<ReminderScreen> {
 
   void _setEnabled(bool value) => setState(() => _enabled = value);
 
+  void _rememberSavedSettings() {
+    _savedEnabled = _enabled;
+    _savedMinutes = List.of(_minutes);
+  }
+
+  void _done() {
+    if (_enabled == _savedEnabled && listEquals(_minutes, _savedMinutes)) {
+      Navigator.pop(context);
+    } else {
+      _save(dismissOnSuccess: true);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.apple;
@@ -232,7 +249,7 @@ class _ReminderScreenState extends State<ReminderScreen> {
                 ),
               ),
               TextButton(
-                onPressed: _busy ? null : () => _save(dismissOnSuccess: true),
+                onPressed: _busy ? null : _done,
                 child: const Text('Done'),
               ),
             ],
