@@ -87,15 +87,17 @@ class _LostPhotoPicker extends ImagePicker {
 }
 
 void main() {
-  testWidgets('the bundled Inter OFL is registered with Flutter', (_) async {
+  testWidgets('the bundled Inter OFL is registered with Flutter', (
+    tester,
+  ) async {
     registerInterLicense();
-    final license = await LicenseRegistry.licenses.firstWhere(
-      (entry) => entry.packages.contains('Inter'),
-    );
-    expect(
-      license.paragraphs.map((paragraph) => paragraph.text).join(' '),
-      contains('SIL OPEN FONT LICENSE'),
-    );
+    final notice = await tester.runAsync(() async {
+      final license = await LicenseRegistry.licenses.firstWhere(
+        (entry) => entry.packages.contains('Inter'),
+      );
+      return license.paragraphs.map((paragraph) => paragraph.text).join(' ');
+    });
+    expect(notice, contains('SIL OPEN FONT LICENSE'));
   });
 
   testWidgets(
