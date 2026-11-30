@@ -1,0 +1,16 @@
+#include "../Flutter/Generated.xcconfig"
+
+APPLICATION_EXTENSION_API_ONLY = YES
+CODE_SIGN_ENTITLEMENTS = CalorieWidget/CalorieWidget.entitlements
+CODE_SIGN_STYLE = Automatic
+CURRENT_PROJECT_VERSION = $(FLUTTER_BUILD_NUMBER)
+GENERATE_INFOPLIST_FILE = YES
+INFOPLIST_FILE = CalorieWidget/Info.plist
+INFOPLIST_KEY_CFBundleDisplayName = CaloSnap
+LD_RUNPATH_SEARCH_PATHS = $(inherited) @executable_path/Frameworks @executable_path/../../Frameworks
+MARKETING_VERSION = $(FLUTTER_BUILD_NAME)
+PRODUCT_BUNDLE_IDENTIFIER = app.calosnap.CalorieWidget
+PRODUCT_NAME = $(TARGET_NAME)
+SKIP_INSTALL = YES
+SWIFT_VERSION = 5.0
+TARGETED_DEVICE_FAMILY = 1,2

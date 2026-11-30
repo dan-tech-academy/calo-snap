@@ -13,19 +13,27 @@ import 'diary_store.dart';
 import 'nutrition.dart';
 
 Future<void> updateCalorieWidget(DiaryStore store) async {
-  if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+  final platform = defaultTargetPlatform;
+  if (kIsWeb ||
+      (platform != TargetPlatform.android && platform != TargetPlatform.iOS)) {
+    return;
+  }
   final profile = store.profile;
   if (profile == null) return;
   final today = store.now();
   final goal = profile.target.kcal;
   final remaining = goal - store.totals(today).kcal;
   try {
+    if (platform == TargetPlatform.iOS) {
+      await HomeWidget.setAppGroupId('group.app.calosnap');
+    }
     await HomeWidget.saveWidgetData<String>(
       'energy',
       '$goal,$remaining,${dayKey(today)}',
     );
     await HomeWidget.updateWidget(
       qualifiedAndroidName: 'app.calosnap.CalorieWidget',
+      iOSName: 'CalorieWidget',
     );
   } catch (_) {
     // The diary remains available when the launcher widget cannot be updated.

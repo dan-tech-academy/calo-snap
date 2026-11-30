@@ -29,7 +29,7 @@
 | Pip | Daily logging affects Pip’s mood; a three-day streak grows a new leaf. |
 | Weight trend | Record today's weight and browse seven-day charts in kg or lb. |
 | Reminders | Opt-in local notifications for breakfast, lunch, and dinner at times you set. Android may deliver inexact notifications later than requested. |
-| Home screen | Android calorie widget shows calories left or over. Android may delay updating the widget at midnight while the app is closed. |
+| Home screen | Android and iOS calorie widgets show calories left or over. iOS offers small and medium widgets. Android may delay updating the widget at midnight while the app is closed. |
 | Subscription | Monthly and yearly RevenueCat offers, localized prices, eligible introductory offers, and purchase restoration. Builds without a RevenueCat key show a non-charging preview. |
 
 **Apple-style interface.** Android and iOS share a borderless, orange-accented design with grouped surfaces, collapsing titles, and automatic system light/dark mode.
@@ -38,7 +38,7 @@
 
 1. **Set a target.** Choose a weight goal, pace, and activity level. Review your daily calorie, protein, carb, and fat targets before entering the diary.
 2. **Review before logging.** A camera or gallery photo goes to Gemini through Firebase AI Logic. The returned dish list includes estimated grams, kcal, and macros; adjust portions, add or remove dishes, and choose the meal slot. You can also enter a meal without a photo.
-3. **Come back at the next meal.** The diary shows a calorie ring, macro progress, and recent days. Pip responds to logging, the weekly chart shows weight trends, and optional reminders and the Android widget keep the next action close at hand.
+3. **Come back at the next meal.** The diary shows a calorie ring, macro progress, and recent days. Pip responds to logging, the weekly chart shows weight trends, and optional reminders and home screen widgets keep the next action close at hand.
 
 ## Screenshots
 
@@ -56,6 +56,13 @@ Real Android emulator captures in both system appearances. The meal review shows
 | Meal reminders | <img src="docs/screenshots/08-reminders.png" width="220" alt="Meal reminder times and toggle, light mode"> | <img src="docs/screenshots/dark/08-reminders.png" width="220" alt="Meal reminder times and toggle, dark mode"> |
 | Android widget | <img src="docs/screenshots/09-widget.png" width="220" alt="CaloSnap home screen widget, light mode"> | <img src="docs/screenshots/dark/09-widget.png" width="220" alt="CaloSnap home screen widget, dark mode"> |
 
+### iOS widget preview
+
+| Screen | Light | Dark |
+| :--- | :---: | :---: |
+| Diary | <img src="docs/screenshots/ios/diary-light.png" width="220" alt="iOS diary, light mode"> | <img src="docs/screenshots/ios/diary-dark.png" width="220" alt="iOS diary, dark mode"> |
+| Home screen widget | <img src="docs/screenshots/ios/widget-light.png" width="220" alt="iOS calorie widget, light mode"> | <img src="docs/screenshots/ios/widget-dark.png" width="220" alt="iOS calorie widget, dark mode"> |
+
 ## Run locally
 
 Install **Flutter 3.47.7** (Dart 3.13.5; the version pinned in CI). Android needs SDK API 36 and Java 17; iOS requires macOS and Xcode. Both use the bundle ID `app.calosnap`.
@@ -69,7 +76,9 @@ flutter run
 
 No Firebase or RevenueCat project is required to run the preview. Select **Start 3-day free trial** or **Continue in preview** after the plan; neither starts a charge, trial, or entitlement. Then select **Log meal → Try a sample estimate** to try portion editing. The sample is built in and does not analyze a photo. To track actual meals without Firebase, use **Add a dish manually**.
 
-To pin the widget on Android, long-press the launcher home screen, choose **Widgets**, find **CaloSnap**, and add it after completing onboarding.
+Complete onboarding before adding the widget. On Android, long-press the home screen, choose **Widgets**, and find **CaloSnap**. On iOS, long-press the Home Screen, select **Edit → Add Widget**, find **CaloSnap**, and choose the small or medium **Calories Remaining** widget.
+
+To verify the widget on Simulator, use `flutter build ios --simulator`. Xcode applies a local ad hoc signature so the app and widget can access their shared App Group. Use `--no-codesign` for a compile check. That flag strips the entitlements the widget uses to read the diary.
 
 ## Connect Firebase
 
@@ -114,7 +123,7 @@ To pin the widget on Android, long-press the launcher home screen, choose **Widg
 - `lib/meal_analysis.dart`: Firebase AI Logic Gemini request, structured response schema, and JSON validation.
 - `lib/diary_store.dart`: on-device diary via shared preferences; optional anonymous auth, Firestore sync, and photo storage.
 - `lib/purchases.dart`, `lib/paywall.dart`, and `lib/subscription_settings.dart`: RevenueCat offerings, purchases, and entitlement state; non-charging fallback when SDK keys are absent.
-- `lib/habit_services.dart`: reminder scheduling and Android widget projection.
+- `lib/habit_services.dart`: reminder scheduling and calorie data shared with the Android and iOS widgets.
 - Firebase paths: `users/{uid}` for profile, `users/{uid}/days/{date}/meals/{id}` for logs, `users/{uid}/weights/{date}` for weigh-ins, and Storage `users/{uid}/meals/{date}/{id}` for photos. Rules restrict access to the authenticated owner.
 
 The diary writes to local storage first. Without Firebase, profile, meals, and weight remain on the device. The preview does not retroactively upload local-only entries. Anonymous accounts are not linked across devices or guaranteed to survive data clearing.
@@ -143,6 +152,7 @@ The diary writes to local storage first. Without Firebase, profile, meals, and w
 flutter analyze
 flutter test
 flutter build apk --debug
+flutter build ios --simulator --no-codesign
 ```
 
 The suite covers calorie and macro calculations, streaks crossing calendar boundaries, parsing a synthetic response fixture, and onboarding-to-diary logging with portion edits and local persistence. GitHub Actions runs analysis, tests, and a debug APK build.
@@ -151,7 +161,7 @@ The suite covers calorie and macro calculations, streaks crossing calendar bound
 
 - Configure Firebase and verify live auth, rules, storage, and photo recognition against an actual project. Photos and nutrition estimates are approximate; they do not identify allergens or hidden ingredients reliably.
 - Configure and verify RevenueCat on Play internal testing and iOS sandbox accounts. Publish the privacy policy and terms before store submission; preview prices are examples, not store offers.
-- Build and test on iOS hardware or Simulator. An iOS Home Screen widget (WidgetKit extension with App Groups) is not included.
+- For a physical iOS device or release, use the same signing team for `app.calosnap` and `app.calosnap.CalorieWidget` and enable `group.app.calosnap` for both App IDs.
 
 ## Status
 
@@ -159,7 +169,7 @@ The suite covers calorie and macro calculations, streaks crossing calendar bound
 | --- | --- |
 | Android | The debug APK and the light/dark preview flows were exercised on an Android emulator. The gallery includes the reminders sheet and Android home-screen widget. |
 | Firebase | The gallery uses sample results. Live anonymous auth, Firestore/Storage sync and rules, and AI photo estimates have not been verified against a configured project. |
-| Store billing | No live or sandbox Play Store or App Store transaction has been verified. For products, entitlements, and public SDK keys passed via `--dart-define`, see the [RevenueCat setup from PR #3](https://github.com/dan-tech-academy/calo-snap/blob/6d4d248f48ef6a5f9dcb4944b2bce21d4bb7575f/README.md#connect-revenuecat). |
-| iOS | The Flutter UI is shared, but an iOS build, device run, and store purchase have not been verified. |
+| Store billing | No live or sandbox Play Store or App Store transaction has been verified. See [Connect RevenueCat](#connect-revenuecat) for configuration. |
+| iOS | The no-key preview and both Home Screen widget sizes were verified on an iPhone 17 Simulator. Physical device signing and store purchases still need testing. |
 
 No repository-wide license is declared. The bundled Inter font has its own [SIL Open Font License](assets/fonts/OFL-Inter.txt).
