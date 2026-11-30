@@ -12,8 +12,10 @@ import 'diary_store.dart';
 import 'habit_services.dart';
 import 'nutrition.dart';
 import 'onboarding.dart';
+import 'paywall.dart';
 import 'purchases.dart';
 import 'scan_screen.dart';
+import 'subscription_settings.dart';
 import 'weight_screen.dart';
 
 void main() {
@@ -25,7 +27,7 @@ void main() {
     CaloSnap(
       store: store,
       startup: store.load(),
-      purchases: PreviewPurchaseService(),
+      purchases: createPurchaseService(),
       reminders: MealReminders(preferences),
       refreshWidget: () => updateCalorieWidget(store),
     ),
@@ -89,6 +91,7 @@ class CaloSnap extends StatelessWidget {
                 )
               : _Home(
                   store: store,
+                  purchases: purchases,
                   reminders: reminders,
                   refreshWidget: refreshWidget,
                 ),
@@ -99,8 +102,14 @@ class CaloSnap extends StatelessWidget {
 }
 
 class _Home extends StatefulWidget {
-  const _Home({required this.store, this.reminders, this.refreshWidget});
+  const _Home({
+    required this.store,
+    required this.purchases,
+    this.reminders,
+    this.refreshWidget,
+  });
   final DiaryStore store;
+  final PurchaseService purchases;
   final MealReminders? reminders;
   final VoidCallback? refreshWidget;
 
@@ -121,7 +130,11 @@ class _HomeState extends State<_Home> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     _store.addListener(_projectWidget);
     _refreshDay();
+    _refreshPurchases();
   }
+
+  void _refreshPurchases() =>
+      unawaited(widget.purchases.refresh().catchError((Object _) {}));
 
   void _projectWidget() => widget.refreshWidget?.call();
 
@@ -142,6 +155,7 @@ class _HomeState extends State<_Home> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _store.retryPendingPhotos();
+      _refreshPurchases();
       setState(() {});
       _refreshDay();
     }
@@ -156,11 +170,17 @@ class _HomeState extends State<_Home> with WidgetsBindingObserver {
   }
 
   Future<void> _scan(MealType type) async {
+    ScaffoldMessenger.of(context).removeCurrentSnackBar();
     final day = _day;
     final saved = await Navigator.of(context).push<DateTime>(
       CupertinoPageRoute(
-        builder: (context) =>
-            ScanScreen(store: _store, day: day, mealType: type),
+        builder: (context) => ScanScreen(
+          store: _store,
+          day: day,
+          mealType: type,
+          purchases: widget.purchases,
+          onUpgrade: () => showPurchasePaywall(context, widget.purchases),
+        ),
       ),
     );
     if (saved != null && mounted) {
@@ -184,16 +204,29 @@ class _HomeState extends State<_Home> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final reminders = widget.reminders;
-    final reminderButton = reminders == null
-        ? null
-        : IconButton(
+    final actions = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (reminders != null)
+          IconButton(
             icon: const Icon(CupertinoIcons.bell, size: 22),
             tooltip: 'Meal reminders',
             onPressed: () => showAppleSheet<void>(
               context,
               (_) => ReminderScreen(reminders: reminders),
             ),
-          );
+          ),
+        IconButton(
+          icon: const Icon(CupertinoIcons.gear, size: 22),
+          tooltip: 'Settings',
+          onPressed: () => Navigator.of(context).push<void>(
+            CupertinoPageRoute(
+              builder: (_) => SubscriptionSettings(purchases: widget.purchases),
+            ),
+          ),
+        ),
+      ],
+    );
     return Scaffold(
       extendBody: true,
       body: IndexedStack(
@@ -208,10 +241,10 @@ class _HomeState extends State<_Home> with WidgetsBindingObserver {
                   : day,
             ),
             onScan: _scan,
-            trailing: reminderButton,
+            trailing: actions,
           ),
-          PetScreen(store: _store, trailing: reminderButton),
-          WeightScreen(store: _store, trailing: reminderButton),
+          PetScreen(store: _store, trailing: actions),
+          WeightScreen(store: _store, trailing: actions),
         ],
       ),
       floatingActionButton: _tab == 0

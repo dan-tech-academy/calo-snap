@@ -13,6 +13,7 @@ CaloSnap is a photo-first food diary. Take a meal photo, review the estimated po
 - [Screenshots](#screenshots)
 - [Run locally](#run-locally)
 - [Connect Firebase](#connect-firebase)
+- [Connect RevenueCat](#connect-revenuecat)
 - [Architecture](#architecture)
 - [Checks](#checks)
 - [What remains before release](#what-remains-before-release)
@@ -22,13 +23,13 @@ CaloSnap is a photo-first food diary. Take a meal photo, review the estimated po
 | Feature | What it does |
 | --- | --- |
 | Personal plan | Uses age, sex, height, current and goal weight, activity, and pace to estimate daily calorie and macro targets using Mifflin–St Jeor. Intended for adults; estimates are not medical advice. |
-| Photo logging | Camera or gallery → Firebase AI Logic vision estimate → editable portions in grams → breakfast, lunch, dinner, or snack. Manual logging is available without AI. |
+| Photo logging | CaloSnap Plus unlocks camera/gallery estimates from Firebase AI Logic. Review editable portions and save to a meal. Manual logging is free. |
 | Daily diary | Calorie progress, remaining calories, protein/carbs/fat, navigation to past days, and a consecutive-day logging streak. |
 | Pip | Daily logging affects Pip’s mood; a three-day streak grows a new leaf. |
 | Weight trend | Record today's weight and browse seven-day charts in kg or lb. |
 | Reminders | Opt-in local notifications for breakfast, lunch, and dinner at times you set. Android may deliver inexact notifications later than requested. |
 | Home screen | Android calorie widget shows calories left or over. Android may delay updating the widget at midnight while the app is closed. |
-| Subscription preview | Monthly and yearly offers with a three-day trial preview. No charge, trial, or entitlement is created by this build. |
+| Subscription | Monthly and yearly RevenueCat offers, localized prices, eligible introductory offers, and purchase restoration. Builds without a RevenueCat key show a non-charging preview. |
 
 ## Screenshots
 
@@ -54,7 +55,7 @@ flutter devices
 flutter run
 ```
 
-No Firebase project or service-account JSON is required to run the preview. Select **Continue in preview** after the plan, then **Log meal → Try a sample estimate** to try portion editing. The sample is built in and does not analyze any photo. To track actual meals without Firebase, use **Add a dish manually**.
+No Firebase or RevenueCat project is required to run the preview. Select **Start 3-day free trial** or **Continue in preview** after the plan; neither starts a charge, trial, or entitlement. Then select **Log meal → Try a sample estimate** to try portion editing. The sample is built in and does not analyze a photo. To track actual meals without Firebase, use **Add a dish manually**.
 
 To pin the widget on Android, long-press the launcher home screen, choose **Widgets**, find **CaloSnap**, and add it after completing onboarding.
 
@@ -75,14 +76,29 @@ To pin the widget on Android, long-press the launcher home screen, choose **Widg
 
    FlutterFire replaces the placeholder `lib/firebase_options.dart` with project-specific mobile client options. To keep the placeholder, supply `FIREBASE_PROJECT_ID`, `FIREBASE_SENDER_ID`, `FIREBASE_STORAGE_BUCKET`, plus `FIREBASE_ANDROID_API_KEY` / `FIREBASE_ANDROID_APP_ID` or `FIREBASE_IOS_API_KEY` / `FIREBASE_IOS_APP_ID` as Dart defines. **Do not put service-account JSON or a separate Gemini API key in the app or repo.** For a production app, set up Firebase App Check and usage limits before exposing AI Logic.
 
-5. Verify with a real meal photo: pick an image, review the returned dishes/grams/macros, and save. Check that the anonymous account and meal appear in Firebase, and that Storage contains the associated photo. Ops that fail to sync do not stop local logging.
+5. Configure RevenueCat and activate a sandbox Plus entitlement (see below). Verify with a real meal photo: pick an image, review the returned dishes/grams/macros, and save. Check that the anonymous account and meal appear in Firebase, and that Storage contains the associated photo. Ops that fail to sync do not stop local logging.
+
+## Connect RevenueCat
+
+1. Register `app.calosnap` for Android and iOS in RevenueCat and connect the corresponding Google Play Console and App Store Connect accounts. Keep store service credentials in the consoles, not in the app.
+2. In Play Console, create auto-renewing monthly and yearly base plans, then add trial offers for eligible customers. In App Store Connect, create monthly and yearly auto-renewable products in one subscription group and add introductory offers as needed. In Xcode, select the Runner target and add **Signing & Capabilities → In-App Purchase** for the distribution team. Android already declares `com.android.vending.BILLING` and uses the compatible `singleTop` launch mode.
+3. Import the store products into RevenueCat, attach each to the `pro` entitlement, and set a current Offering with Monthly (`$rc_monthly`) and Annual (`$rc_annual`) packages. The app uses the store's currently available offers; it doesn't promise the sample three-day trial to ineligible customers.
+4. Use your platform-specific **public SDK keys** when building:
+
+   ```sh
+   flutter run --dart-define=REVENUECAT_ANDROID_KEY=goog_YOUR_PUBLIC_KEY
+   flutter run --dart-define=REVENUECAT_IOS_KEY=appl_YOUR_PUBLIC_KEY
+   ```
+
+   If the entitlement identifier is not `pro`, pass `--dart-define=REVENUECAT_ENTITLEMENT_ID=YOUR_ID`. No key for the current platform means preview mode. RevenueCat uses its anonymous app user ID; use **Settings → Restore purchases** to restore active store purchases after reinstalling. **Manage subscription** opens the store's subscription settings.
+5. Test via a Play internal test build with license testers and an iOS sandbox/TestFlight build. Check localized pricing, eligible and ineligible accounts, cancellation, purchase/restore, and access after expiry. Free users can continue past onboarding and log manually. Only the active entitlement unlocks live photo scanning; Firebase AI still needs its own configuration.
 
 ## Architecture
 
 - `lib/nutrition.dart`: profile, target math, nutrition/meal models, and calendar streak logic.
 - `lib/meal_analysis.dart`: Firebase AI Logic Gemini request, structured response schema, and JSON validation.
 - `lib/diary_store.dart`: on-device diary via shared preferences; optional anonymous auth, Firestore sync, and photo storage.
-- `lib/purchases.dart`: billing interface and non-charging preview implementation. A production service should query real store offers, honor verified entitlements, and restore purchases.
+- `lib/purchases.dart`, `lib/paywall.dart`, and `lib/subscription_settings.dart`: RevenueCat offerings, purchases, and entitlement state; non-charging fallback when SDK keys are absent.
 - `lib/habit_services.dart`: reminder scheduling and Android widget projection.
 - Firebase paths: `users/{uid}` for profile, `users/{uid}/days/{date}/meals/{id}` for logs, `users/{uid}/weights/{date}` for weigh-ins, and Storage `users/{uid}/meals/{date}/{id}` for photos. Rules restrict access to the authenticated owner.
 
@@ -101,5 +117,5 @@ The suite covers calorie and macro calculations, streaks crossing calendar bound
 ## What remains before release
 
 - Configure Firebase and verify live auth, rules, storage, and photo recognition against an actual project. Photos and nutrition estimates are approximate; they do not identify allergens or hidden ingredients reliably.
-- Integrate store billing and verified entitlements for production subscriptions. Preview prices are examples, not store offers.
+- Configure and verify RevenueCat on Play internal testing and iOS sandbox accounts. Publish the privacy policy and terms before store submission; preview prices are examples, not store offers.
 - Build and test on iOS hardware or Simulator. An iOS Home Screen widget (WidgetKit extension with App Groups) is not included.
