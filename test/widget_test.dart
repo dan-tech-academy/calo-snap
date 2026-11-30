@@ -118,6 +118,35 @@ void main() {
     expect(find.text('Meal reminders'), findsNothing);
   });
 
+  testWidgets('the reminder label toggles the accessible switch row', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    addTearDown(semantics.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: ReminderScreen(reminders: _FakeReminders())),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final label = find.text('Daily meal reminders');
+    await tester.tap(label);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<CupertinoSwitch>(find.byType(CupertinoSwitch)).value,
+      isTrue,
+    );
+    expect(
+      tester.getSemantics(label),
+      containsSemantics(
+        label: 'Daily meal reminders',
+        hasToggledState: true,
+        isToggled: true,
+        hasTapAction: true,
+      ),
+    );
+  });
+
   testWidgets('the diary uses system brightness and the Apple palette', (
     tester,
   ) async {

@@ -211,6 +211,8 @@ class _ReminderScreenState extends State<ReminderScreen> {
   TimeOfDay _time(int index) =>
       TimeOfDay(hour: _minutes[index] ~/ 60, minute: _minutes[index] % 60);
 
+  void _setEnabled(bool value) => setState(() => _enabled = value);
+
   @override
   Widget build(BuildContext context) {
     final colors = context.apple;
@@ -239,19 +241,24 @@ class _ReminderScreenState extends State<ReminderScreen> {
             style: TextStyle(color: colors.secondary),
           ),
           const SizedBox(height: 17),
-          SurfaceCard(
-            color: colors.elevated,
-            child: Row(
-              children: [
-                const Expanded(child: Text('Daily meal reminders')),
-                CupertinoSwitch(
-                  activeTrackColor: colors.green,
-                  value: _enabled,
-                  onChanged: _busy
-                      ? null
-                      : (value) => setState(() => _enabled = value),
+          MergeSemantics(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              excludeFromSemantics: true,
+              onTap: _busy ? null : () => _setEnabled(!_enabled),
+              child: SurfaceCard(
+                color: colors.elevated,
+                child: Row(
+                  children: [
+                    const Expanded(child: Text('Daily meal reminders')),
+                    CupertinoSwitch(
+                      activeTrackColor: colors.green,
+                      value: _enabled,
+                      onChanged: _busy ? null : _setEnabled,
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
           const SizedBox(height: 12),
