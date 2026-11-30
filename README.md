@@ -27,7 +27,7 @@ CaloSnap is a photo-first food diary. Take a meal photo, review the estimated po
 | Pip | Daily logging affects Pip’s mood; a three-day streak grows a new leaf. |
 | Weight trend | Record today's weight and browse seven-day charts in kg or lb. |
 | Reminders | Opt-in local notifications for breakfast, lunch, and dinner at times you set. Android may deliver inexact notifications later than requested. |
-| Home screen | Android calorie widget shows calories left or over. Android may delay updating the widget at midnight while the app is closed. |
+| Home screen | Android and iOS calorie widgets show calories left or over. iOS offers small and medium widgets. |
 | Subscription preview | Monthly and yearly offers with a three-day trial preview. No charge, trial, or entitlement is created by this build. |
 
 ## Screenshots
@@ -56,7 +56,9 @@ flutter run
 
 No Firebase project or service-account JSON is required to run the preview. Select **Continue in preview** after the plan, then **Log meal → Try a sample estimate** to try portion editing. The sample is built in and does not analyze any photo. To track actual meals without Firebase, use **Add a dish manually**.
 
-To pin the widget on Android, long-press the launcher home screen, choose **Widgets**, find **CaloSnap**, and add it after completing onboarding.
+Complete onboarding before adding the widget. On Android, long-press the home screen, choose **Widgets**, and find **CaloSnap**. On iOS, long-press the Home Screen, select **Edit → Add Widget**, find **CaloSnap**, and choose the small or medium **Calories Remaining** widget.
+
+To verify the widget on Simulator, use `flutter build ios --simulator`. Xcode applies a local ad hoc signature so the app and widget can access their shared App Group. Use `--no-codesign` for a compile check. That flag strips the entitlements the widget uses to read the diary.
 
 ## Connect Firebase
 
@@ -83,7 +85,7 @@ To pin the widget on Android, long-press the launcher home screen, choose **Widg
 - `lib/meal_analysis.dart`: Firebase AI Logic Gemini request, structured response schema, and JSON validation.
 - `lib/diary_store.dart`: on-device diary via shared preferences; optional anonymous auth, Firestore sync, and photo storage.
 - `lib/purchases.dart`: billing interface and non-charging preview implementation. A production service should query real store offers, honor verified entitlements, and restore purchases.
-- `lib/habit_services.dart`: reminder scheduling and Android widget projection.
+- `lib/habit_services.dart`: reminder scheduling and calorie data shared with the Android and iOS widgets.
 - Firebase paths: `users/{uid}` for profile, `users/{uid}/days/{date}/meals/{id}` for logs, `users/{uid}/weights/{date}` for weigh-ins, and Storage `users/{uid}/meals/{date}/{id}` for photos. Rules restrict access to the authenticated owner.
 
 Before Firebase is configured, Profile, diary entries, and weight persist on the current device. The preview does not retroactively upload local-only entries. Anonymous accounts are not linked across devices or guaranteed to survive data clearing.
@@ -94,6 +96,7 @@ Before Firebase is configured, Profile, diary entries, and weight persist on the
 flutter analyze
 flutter test
 flutter build apk --debug
+flutter build ios --simulator --no-codesign
 ```
 
 The suite covers calorie and macro calculations, streaks crossing calendar boundaries, parsing a synthetic response fixture, and onboarding-to-diary logging with portion edits and local persistence. GitHub Actions runs analysis, tests, and a debug APK build.
@@ -102,4 +105,4 @@ The suite covers calorie and macro calculations, streaks crossing calendar bound
 
 - Configure Firebase and verify live auth, rules, storage, and photo recognition against an actual project. Photos and nutrition estimates are approximate; they do not identify allergens or hidden ingredients reliably.
 - Integrate store billing and verified entitlements for production subscriptions. Preview prices are examples, not store offers.
-- Build and test on iOS hardware or Simulator. An iOS Home Screen widget (WidgetKit extension with App Groups) is not included.
+- For a physical iOS device or release, use the same signing team for `app.calosnap` and `app.calosnap.CalorieWidget` and enable `group.app.calosnap` for both App IDs.
