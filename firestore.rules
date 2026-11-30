@@ -1,0 +1,44 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function owner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    match /users/{uid} {
+      allow get: if owner(uid);
+      allow create, update: if owner(uid)
+        && request.resource.data.keys().hasOnly(['profile'])
+        && request.resource.data.profile is map;
+
+      match /days/{day} {
+        allow read: if owner(uid);
+        allow create, update: if owner(uid)
+          && day.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+          && request.resource.data.keys().hasOnly(['date'])
+          && request.resource.data.date == day;
+
+        match /meals/{mealId} {
+          allow read: if owner(uid);
+          allow create, update: if owner(uid)
+            && request.resource.data.keys().hasOnly(['id', 'type', 'dishes', 'loggedAt', 'photoPath'])
+            && request.resource.data.id == mealId
+            && request.resource.data.type in ['breakfast', 'lunch', 'dinner', 'snack']
+            && request.resource.data.loggedAt is string
+            && request.resource.data.dishes is list
+            && request.resource.data.dishes.size() > 0;
+        }
+      }
+
+      match /weights/{day} {
+        allow read: if owner(uid);
+        allow create, update: if owner(uid)
+          && day.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+          && request.resource.data.keys().hasOnly(['kg'])
+          && request.resource.data.kg is number
+          && request.resource.data.kg >= 34
+          && request.resource.data.kg <= 301;
+      }
+    }
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "dishes": [
+    {"name": "Grilled chicken breast", "grams": 140, "kcal": 231, "protein": 43, "carbs": 0, "fat": 5},
+    {"name": "Quinoa & greens", "grams": 180, "kcal": 216, "protein": 8, "carbs": 39, "fat": 4},
+    {"name": "Avocado", "grams": 65, "kcal": 104, "protein": 1, "carbs": 6, "fat": 10}
+  ]
+}
