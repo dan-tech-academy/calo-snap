@@ -22,11 +22,15 @@
             android:id="@+id/widget_value"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:autoSizeMaxTextSize="26sp"
+            android:autoSizeMinTextSize="10sp"
+            android:autoSizeStepGranularity="1dp"
+            android:autoSizeTextType="uniform"
             android:fontFeatureSettings="tnum"
             android:maxLines="1"
             android:text="—"
             android:textColor="@color/widget_label"
-            android:textSize="26sp"
+            android:textSize="22dp"
             android:textStyle="bold" />
         <TextView
             android:id="@+id/widget_unit"
