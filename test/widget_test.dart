@@ -58,9 +58,9 @@ class _FakeReminders extends MealReminders {
 }
 
 class _FakePurchases extends PurchaseService {
-  _FakePurchases([this._active = false]);
+  _FakePurchases([this._active]);
 
-  bool _active;
+  bool? _active;
   PurchaseOutcome nextPurchase = PurchaseOutcome.cancelled;
   SubscriptionPlan? purchasedPlan;
   Future<void>? pendingRefresh;
@@ -68,15 +68,19 @@ class _FakePurchases extends PurchaseService {
   int manageCount = 0;
 
   @override
-  bool get hasPro => _active;
+  bool? get proStatus => _active;
 
   void setPro(bool active) {
+    if (active == _active) return;
     _active = active;
     notifyListeners();
   }
 
   @override
-  Future<void> refresh() async => await pendingRefresh;
+  Future<void> refresh() async {
+    await pendingRefresh;
+    setPro(_active ?? false);
+  }
 
   @override
   Future<Map<SubscriptionPlan, SubscriptionOffer>> loadOffers() async {
@@ -138,46 +142,49 @@ class _LostPhotoPicker extends ImagePicker {
 }
 
 void main() {
-  testWidgets('the paywall waits for CustomerInfo and skips offers for Pro', (
-    tester,
-  ) async {
-    final firstRefresh = Completer<void>();
-    final purchases = _FakePurchases()..pendingRefresh = firstRefresh.future;
-    var unlocks = 0;
-    await tester.pumpWidget(
-      MaterialApp(
-        home: PurchasePaywall(
-          purchases: purchases,
-          onUnlocked: () async {
-            unlocks++;
-          },
-        ),
-      ),
-    );
+  for (final active in [false, true]) {
+    testWidgets(
+      'the paywall recovers from unknown status when Pro is $active',
+      (tester) async {
+        final firstRefresh = Completer<void>();
+        final purchases = _FakePurchases()
+          ..pendingRefresh = firstRefresh.future;
+        var unlocks = 0;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: PurchasePaywall(
+              purchases: purchases,
+              onUnlocked: () async {
+                unlocks++;
+              },
+            ),
+          ),
+        );
 
-    final subscribe = find.widgetWithText(PrimaryButton, 'Subscribe');
-    expect(tester.widget<PrimaryButton>(subscribe).onPressed, isNull);
-    expect(purchases.offerLoads, 0);
-    firstRefresh.completeError(StateError('Store offline'));
-    await tester.pumpAndSettle();
-    expect(
-      find.text('Could not check your subscription status.'),
-      findsOneWidget,
-    );
-    expect(tester.widget<PrimaryButton>(subscribe).onPressed, isNull);
+        final subscribe = find.widgetWithText(PrimaryButton, 'Subscribe');
+        expect(tester.widget<PrimaryButton>(subscribe).onPressed, isNull);
+        expect(purchases.offerLoads, 0);
+        firstRefresh.completeError(StateError('Store offline'));
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Could not check your subscription status.'),
+          findsOneWidget,
+        );
+        expect(tester.widget<PrimaryButton>(subscribe).onPressed, isNull);
 
-    final retry = Completer<void>();
-    purchases.pendingRefresh = retry.future;
-    await tester.tap(find.text('Retry'));
-    await tester.pump();
-    purchases.setPro(true);
-    expect(unlocks, 0);
-    retry.complete();
-    await tester.pumpAndSettle();
-    expect(unlocks, 1);
-    expect(purchases.offerLoads, 0);
-    expect(subscribe, findsNothing);
-  });
+        purchases.setPro(active);
+        await tester.pumpAndSettle();
+        expect(find.text('Retry'), findsNothing);
+        expect(unlocks, active ? 1 : 0);
+        expect(purchases.offerLoads, active ? 0 : 1);
+        if (active) {
+          expect(subscribe, findsNothing);
+        } else {
+          expect(tester.widget<PrimaryButton>(subscribe).onPressed, isNotNull);
+        }
+      },
+    );
+  }
 
   testWidgets(
     'paywall displays localized offers and handles cancellation, pending and restore',

@@ -41,7 +41,8 @@ class PurchasePaywall extends StatefulWidget {
 class _PurchasePaywallState extends State<PurchasePaywall> {
   Map<SubscriptionPlan, SubscriptionOffer>? _offers;
   SubscriptionPlan _plan = SubscriptionPlan.yearly;
-  bool _entitlementChecked = false;
+  bool? _proStatus;
+  bool _loadingOffers = false;
   bool _busy = false;
   String? _loadError;
   String? _notice;
@@ -62,29 +63,42 @@ class _PurchasePaywallState extends State<PurchasePaywall> {
   }
 
   void _onEntitlementChange() {
-    if (_entitlementChecked && _purchases.hasPro && !_busy) {
-      _perform(widget.onUnlocked);
+    final status = _purchases.proStatus;
+    if (status == null || status == _proStatus) return;
+    setState(() {
+      _proStatus = status;
+      _loadError = null;
+    });
+    if (status) {
+      if (!_busy) _perform(widget.onUnlocked);
+    } else if (_offers == null) {
+      _loadOffers();
     }
   }
 
   Future<void> _load() async {
+    if (_proStatus == false) {
+      await _loadOffers();
+      return;
+    }
     setState(() => _loadError = null);
     try {
       await _purchases.refresh();
     } catch (_) {
-      if (mounted) {
+      if (mounted && _purchases.proStatus == null) {
         setState(
           () => _loadError = 'Could not check your subscription status.',
         );
+        return;
       }
-      return;
     }
-    if (!mounted) return;
-    setState(() => _entitlementChecked = true);
-    if (_purchases.hasPro) {
-      _onEntitlementChange();
-      return;
-    }
+    if (mounted) _onEntitlementChange();
+  }
+
+  Future<void> _loadOffers() async {
+    if (_loadingOffers) return;
+    _loadingOffers = true;
+    setState(() => _loadError = null);
     try {
       final offers = await _purchases.loadOffers();
       if (!mounted) return;
@@ -96,6 +110,8 @@ class _PurchasePaywallState extends State<PurchasePaywall> {
       });
     } catch (_) {
       if (mounted) setState(() => _loadError = 'Could not load store offers.');
+    } finally {
+      _loadingOffers = false;
     }
   }
 
@@ -114,6 +130,7 @@ class _PurchasePaywallState extends State<PurchasePaywall> {
   }
 
   Future<void> _purchase({bool restore = false}) => _perform(() async {
+    if (!restore && _purchases.proStatus != false) return;
     if (_purchases.isPreview && !restore) {
       final messenger = ScaffoldMessenger.of(context);
       await widget.onUnlocked();
@@ -145,7 +162,7 @@ class _PurchasePaywallState extends State<PurchasePaywall> {
   @override
   Widget build(BuildContext context) {
     final preview = _purchases.isPreview;
-    final hasPro = _entitlementChecked && _purchases.hasPro;
+    final hasPro = _proStatus == true;
     final selected = _offers?[_plan];
     final trial = selected?.trial;
     final c = context.apple;

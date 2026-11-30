@@ -25,7 +25,8 @@ class SubscriptionOffer {
 
 abstract class PurchaseService extends ChangeNotifier {
   bool get isPreview => false;
-  bool get hasPro => false;
+  bool? get proStatus => false;
+  bool get hasPro => proStatus ?? false;
   Future<void> refresh() async {}
   Future<Map<SubscriptionPlan, SubscriptionOffer>> loadOffers();
   Future<PurchaseOutcome> subscribe(SubscriptionPlan plan);
@@ -87,8 +88,8 @@ class RevenueCatPurchaseService extends PurchaseService {
   Map<SubscriptionPlan, rc.Package> _packages = {};
 
   @override
-  bool get hasPro =>
-      _customer?.entitlements.active.containsKey(_entitlement) ?? false;
+  bool? get proStatus =>
+      _customer?.entitlements.active.containsKey(_entitlement);
 
   Future<void> _configure() async {
     await rc.Purchases.configure(rc.PurchasesConfiguration(_key));
@@ -106,9 +107,9 @@ class RevenueCatPurchaseService extends PurchaseService {
   }
 
   void _updateCustomer(rc.CustomerInfo customer) {
-    final hadPro = hasPro;
+    final previous = proStatus;
     _customer = customer;
-    if (hasPro != hadPro) notifyListeners();
+    if (proStatus != previous) notifyListeners();
   }
 
   @override
