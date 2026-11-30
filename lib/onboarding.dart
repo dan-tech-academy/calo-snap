@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import 'design.dart';
 import 'nutrition.dart';
+import 'paywall.dart';
 import 'purchases.dart';
 
 class Onboarding extends StatefulWidget {
@@ -25,9 +26,6 @@ class _OnboardingState extends State<Onboarding> {
   Profile _profile = const Profile();
   bool _imperial = false;
   final _details = GlobalKey<_DetailsState>();
-  SubscriptionPlan _plan = SubscriptionPlan.yearly;
-  bool _busy = false;
-  String? _notice;
 
   void _forward() {
     if (_step == 2) {
@@ -41,34 +39,12 @@ class _OnboardingState extends State<Onboarding> {
     });
   }
 
-  Future<void> _finish({bool purchase = false, bool restore = false}) async {
-    setState(() {
-      _busy = true;
-      _notice = null;
-    });
-    try {
-      if (purchase || restore) {
-        final ok = purchase
-            ? await widget.purchases.subscribe(_plan)
-            : await widget.purchases.restore();
-        if (!ok) {
-          if (mounted) {
-            setState(
-              () => _notice = 'Store billing is not connected. No charge or trial was started.',
-            );
-          }
-          return;
-        }
-      }
-      await widget.complete(_profile);
-    } catch (_) {
-      if (mounted) {
-        setState(() => _notice = 'Could not save your plan. Please try again.');
-      }
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
+  void _back() => setState(() {
+    _direction = -1;
+    _step--;
+  });
+
+  Future<void> _finish() => widget.complete(_profile);
 
   Widget _intro(String eyebrow, String title, String description) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
@@ -323,54 +299,7 @@ class _OnboardingState extends State<Onboarding> {
           ],
         );
       default:
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _intro(
-              'CALOSNAP PLUS · PREVIEW',
-              'Small snaps.\nBig habits.',
-              'See how CaloSnap Plus would fit into your daily routine.',
-            ),
-            const SurfaceCard(
-              child: Column(
-                children: [
-                  _Benefit(CupertinoIcons.camera, 'Photo-to-macro estimates'),
-                  _Benefit(
-                    CupertinoIcons.chart_bar_alt_fill,
-                    'Daily targets and weekly trends',
-                  ),
-                  _Benefit(
-                    CupertinoIcons.leaf_arrow_circlepath,
-                    'A pet that grows with your streak',
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-            ChoiceTile(
-              title: r'Yearly · $39.99 / year',
-              subtitle: '3 days free, then billed annually',
-              selected: _plan == SubscriptionPlan.yearly,
-              onTap: () => setState(() => _plan = SubscriptionPlan.yearly),
-            ),
-            const SizedBox(height: 8),
-            ChoiceTile(
-              title: r'Monthly · $7.99 / month',
-              subtitle: '3 days free, then billed monthly',
-              selected: _plan == SubscriptionPlan.monthly,
-              onTap: () => setState(() => _plan = SubscriptionPlan.monthly),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'Preview pricing. No payment or trial starts in this build.',
-              style: TextStyle(color: c.secondary),
-            ),
-            TextButton(
-              onPressed: _busy ? null : () => _finish(restore: true),
-              child: const Text('Restore purchases'),
-            ),
-          ],
-        );
+        throw StateError('Unknown onboarding step: $_step');
     }
   }
 
@@ -398,17 +327,11 @@ class _OnboardingState extends State<Onboarding> {
   );
 
   Widget _page() => ApplePage(
-    title: _step == 5 ? 'CaloSnap Plus' : 'CaloSnap',
+    title: 'CaloSnap',
     leading: _step == 0
         ? null
         : IconButton(
-            onPressed: _busy
-                ? null
-                : () => setState(() {
-                    _direction = -1;
-                    _step--;
-                    _notice = null;
-                  }),
+            onPressed: _back,
             tooltip: 'Back',
             icon: const Icon(CupertinoIcons.chevron_left, size: 20),
           ),
@@ -431,59 +354,48 @@ class _OnboardingState extends State<Onboarding> {
   );
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: Column(
-      children: [
-        Expanded(
-          child: AppleContentTransition(
-            stage: _step,
-            direction: _direction,
-            child: _page(),
-          ),
-        ),
-        SafeArea(
-          top: false,
-          minimum: const EdgeInsets.fromLTRB(
-            AppleSpace.inset,
-            AppleSpace.s,
-            AppleSpace.inset,
-            AppleSpace.m,
-          ),
-          child: Column(
+  Widget build(BuildContext context) => _step == 5
+      ? PurchasePaywall(
+          purchases: widget.purchases,
+          onUnlocked: _finish,
+          onFree: _finish,
+          onBack: _back,
+        )
+      : Scaffold(
+          body: Column(
             children: [
-              if (_notice case final notice?)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Semantics(
-                    liveRegion: true,
-                    child: Text(notice, textAlign: TextAlign.center),
-                  ),
+              Expanded(
+                child: AppleContentTransition(
+                  stage: _step,
+                  direction: _direction,
+                  child: _page(),
                 ),
-              PrimaryButton(
-                switch (_step) {
-                  0 => 'Get started',
-                  3 => 'Build my plan',
-                  5 => 'Start 3-day free trial',
-                  _ => 'Continue',
-                },
-                icon: _step == 5
-                    ? CupertinoIcons.sparkles
-                    : CupertinoIcons.arrow_right,
-                onPressed: _busy
-                    ? null
-                    : (_step == 5 ? () => _finish(purchase: true) : _forward),
               ),
-              if (_step == 5)
-                TextButton(
-                  onPressed: _busy ? null : () => _finish(),
-                  child: const Text('Continue in preview'),
+              SafeArea(
+                top: false,
+                minimum: const EdgeInsets.fromLTRB(
+                  AppleSpace.inset,
+                  AppleSpace.s,
+                  AppleSpace.inset,
+                  AppleSpace.m,
                 ),
+                child: Column(
+                  children: [
+                    PrimaryButton(
+                      switch (_step) {
+                        0 => 'Get started',
+                        3 => 'Build my plan',
+                        _ => 'Continue',
+                      },
+                      icon: CupertinoIcons.arrow_right,
+                      onPressed: _forward,
+                    ),
+                  ],
+                ),
+              ),
             ],
           ),
-        ),
-      ],
-    ),
-  );
+        );
 }
 
 class _Benefit extends StatelessWidget {
