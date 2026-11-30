@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:calosnap/design.dart';
 import 'package:calosnap/diary_store.dart';
+import 'package:calosnap/habit_services.dart';
 import 'package:calosnap/main.dart';
 import 'package:calosnap/nutrition.dart';
 import 'package:calosnap/purchases.dart';
@@ -37,6 +38,22 @@ class _ResumeDiaryStore extends DiaryStore {
   void retryPendingPhotos() => retryCount++;
 }
 
+class _FakeReminders extends MealReminders {
+  _FakeReminders() : super(_MemoryPreferences());
+
+  bool? savedEnabled;
+  bool canSave = false;
+
+  @override
+  Future<(bool, List<int>)> read() async => (false, [480, 750, 1140]);
+
+  @override
+  Future<bool> configure(bool enabled, List<int> minutes) async {
+    savedEnabled = enabled;
+    return canSave;
+  }
+}
+
 class _DelayedPreferences extends _MemoryPreferences {
   final ready = Completer<void>();
 
@@ -69,6 +86,38 @@ class _LostPhotoPicker extends ImagePicker {
 }
 
 void main() {
+  testWidgets('Done saves reminder edits and closes only after success', (
+    tester,
+  ) async {
+    final reminders = _FakeReminders();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showAppleSheet<void>(
+                context,
+                (_) => ReminderScreen(reminders: reminders),
+              ),
+              child: const Text('Open reminders'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open reminders'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(CupertinoSwitch));
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(reminders.savedEnabled, isTrue);
+    expect(find.textContaining('Allow notifications'), findsOneWidget);
+    reminders.canSave = true;
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(find.text('Meal reminders'), findsNothing);
+  });
+
   testWidgets('the diary uses system brightness and the Apple palette', (
     tester,
   ) async {

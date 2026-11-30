@@ -177,7 +177,7 @@ class _ReminderScreenState extends State<ReminderScreen> {
     }
   }
 
-  Future<void> _save() async {
+  Future<void> _save({bool dismissOnSuccess = false}) async {
     setState(() {
       _busy = true;
       _notice = null;
@@ -185,6 +185,10 @@ class _ReminderScreenState extends State<ReminderScreen> {
     try {
       final success = await widget.reminders.configure(_enabled, _minutes);
       if (mounted) {
+        if (success && dismissOnSuccess) {
+          Navigator.pop(context);
+          return;
+        }
         setState(
           () => _notice = success
               ? (_enabled
@@ -224,7 +228,7 @@ class _ReminderScreenState extends State<ReminderScreen> {
                 ),
               ),
               TextButton(
-                onPressed: () => Navigator.pop(context),
+                onPressed: _busy ? null : () => _save(dismissOnSuccess: true),
                 child: const Text('Done'),
               ),
             ],
