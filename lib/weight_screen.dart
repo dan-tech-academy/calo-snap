@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -8,8 +9,9 @@ import 'diary_store.dart';
 import 'nutrition.dart';
 
 class WeightScreen extends StatefulWidget {
-  const WeightScreen({required this.store, super.key});
+  const WeightScreen({required this.store, this.trailing, super.key});
   final DiaryStore store;
+  final Widget? trailing;
 
   @override
   State<WeightScreen> createState() => _WeightScreenState();
@@ -24,9 +26,9 @@ class _WeightScreenState extends State<WeightScreen> {
       (value * (_pounds ? 2.20462262 : 1)).toStringAsFixed(1);
 
   Future<void> _log() async {
-    final kg = await showDialog<double>(
-      context: context,
-      builder: (context) => _WeightDialog(pounds: _pounds),
+    final kg = await showAppleSheet<double>(
+      context,
+      (context) => _WeightDialog(pounds: _pounds),
     );
     if (kg == null || !mounted) return;
     try {
@@ -53,23 +55,19 @@ class _WeightScreenState extends State<WeightScreen> {
     final date = DateFormat('MMM d', 'en_US');
     final sorted = weights.keys.toList()..sort();
     final latest = sorted.isEmpty ? null : weights[sorted.last];
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+    final c = context.apple;
+    return ApplePage(
+      title: 'Your progress.',
+      trailing: widget.trailing,
       children: [
         const Eyebrow('TRENDS, NOT PERFECTION'),
-        const SizedBox(height: 9),
-        Text(
-          'Your progress.',
-          style: Theme.of(context).textTheme.headlineLarge,
-        ),
         const SizedBox(height: 7),
-        const Text(
+        Text(
           'See how your weight changes over time, one week at a time.',
-          style: TextStyle(color: muted),
+          style: TextStyle(color: c.secondary),
         ),
         const SizedBox(height: 17),
         SurfaceCard(
-          color: lavender,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -87,22 +85,20 @@ class _WeightScreenState extends State<WeightScreen> {
                       ],
                     ),
                   ),
-                  SegmentedButton<bool>(
-                    segments: const [
-                      ButtonSegment(value: false, label: Text('kg')),
-                      ButtonSegment(value: true, label: Text('lb')),
-                    ],
-                    selected: {_pounds},
-                    showSelectedIcon: false,
-                    onSelectionChanged: (value) =>
-                        setState(() => _pounds = value.single),
+                  SizedBox(
+                    width: 100,
+                    child: AppleSegments<bool>(
+                      labels: const {false: 'kg', true: 'lb'},
+                      value: _pounds,
+                      onChanged: (value) => setState(() => _pounds = value),
+                    ),
                   ),
                 ],
               ),
               const SizedBox(height: 6),
               Text(
                 'Goal weight: ${_measure(store.profile!.goalKg)} $_unit',
-                style: const TextStyle(color: muted),
+                style: TextStyle(color: c.secondary),
               ),
             ],
           ),
@@ -124,7 +120,7 @@ class _WeightScreenState extends State<WeightScreen> {
                         ),
                         Text(
                           '${date.format(days.first)} – ${date.format(days.last)}',
-                          style: const TextStyle(color: muted, fontSize: 12),
+                          style: TextStyle(color: c.secondary, fontSize: 12),
                         ),
                       ],
                     ),
@@ -132,14 +128,14 @@ class _WeightScreenState extends State<WeightScreen> {
                   IconButton(
                     tooltip: 'Previous week',
                     onPressed: () => setState(() => _week++),
-                    icon: const Icon(Icons.chevron_left),
+                    icon: const Icon(CupertinoIcons.chevron_left, size: 17),
                   ),
                   IconButton(
                     tooltip: 'Next week',
                     onPressed: _week == 0
                         ? null
                         : () => setState(() => _week--),
-                    icon: const Icon(Icons.chevron_right),
+                    icon: const Icon(CupertinoIcons.chevron_right, size: 17),
                   ),
                 ],
               ),
@@ -154,7 +150,9 @@ class _WeightScreenState extends State<WeightScreen> {
                 child: SizedBox(
                   height: 120,
                   width: double.infinity,
-                  child: CustomPaint(painter: _WeightChart(values)),
+                  child: CustomPaint(
+                    painter: _WeightChart(values, c.orange, c.card),
+                  ),
                 ),
               ),
               Row(
@@ -164,40 +162,37 @@ class _WeightScreenState extends State<WeightScreen> {
                       child: Text(
                         DateFormat('E', 'en_US').format(day),
                         textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: 10, color: muted),
+                        style: Theme.of(context).textTheme.labelSmall
+                            ?.copyWith(color: c.secondary),
                       ),
                     ),
                 ],
               ),
               if (values.every((weight) => weight == null))
-                const Padding(
-                  padding: EdgeInsets.only(top: 8),
+                Padding(
+                  padding: const EdgeInsets.only(top: AppleSpace.s),
                   child: Text(
                     'No weights logged this week.',
-                    style: TextStyle(color: muted),
+                    style: TextStyle(color: c.secondary),
                   ),
                 ),
             ],
           ),
         ),
         const SizedBox(height: 16),
-        PrimaryButton('Log weight', icon: Icons.add, onPressed: _log),
+        PrimaryButton('Log weight', icon: CupertinoIcons.add, onPressed: _log),
       ],
     );
   }
 }
 
 class _WeightChart extends CustomPainter {
-  const _WeightChart(this.values);
+  const _WeightChart(this.values, this.color, this.centerColor);
   final List<double?> values;
+  final Color color, centerColor;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final grid = Paint()..color = const Color(0xFFE8EBE2);
-    for (final fraction in [.08, .35, .62, .9]) {
-      final y = size.height * fraction;
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), grid);
-    }
     final weights = values.whereType<double>().toList();
     if (weights.isEmpty) return;
     final center = (weights.reduce(math.min) + weights.reduce(math.max)) / 2;
@@ -217,7 +212,7 @@ class _WeightChart extends CustomPainter {
       }
     }
     final line = Paint()
-      ..color = const Color(0xFF517341)
+      ..color = color
       ..strokeWidth = 3
       ..strokeCap = StrokeCap.round;
     for (var i = 1; i < points.length; i++) {
@@ -225,12 +220,15 @@ class _WeightChart extends CustomPainter {
     }
     for (final point in points) {
       canvas.drawCircle(point, 6, line);
-      canvas.drawCircle(point, 3, Paint()..color = lime);
+      canvas.drawCircle(point, 3, Paint()..color = centerColor);
     }
   }
 
   @override
-  bool shouldRepaint(_WeightChart oldDelegate) => oldDelegate.values != values;
+  bool shouldRepaint(_WeightChart oldDelegate) =>
+      oldDelegate.values != values ||
+      oldDelegate.color != color ||
+      oldDelegate.centerColor != centerColor;
 }
 
 class _WeightDialog extends StatefulWidget {
@@ -259,8 +257,8 @@ class _WeightDialogState extends State<_WeightDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Log today’s weight'),
+  Widget build(BuildContext context) => AppleFormSheet(
+    title: 'Log today’s weight',
     content: Form(
       key: _form,
       child: TextFormField(
@@ -278,17 +276,11 @@ class _WeightDialogState extends State<_WeightDialog> {
         },
       ),
     ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Cancel'),
-      ),
-      FilledButton(
-        onPressed: () {
-          if (_form.currentState!.validate()) Navigator.pop(context, _kg);
-        },
-        child: const Text('Save weight'),
-      ),
-    ],
+    action: PrimaryButton(
+      'Save weight',
+      onPressed: () {
+        if (_form.currentState!.validate()) Navigator.pop(context, _kg);
+      },
+    ),
   );
 }

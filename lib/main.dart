@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -16,7 +18,7 @@ import 'weight_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle.dark);
+  registerInterLicense();
   final preferences = SharedPreferencesAsync();
   final store = DiaryStore(preferences, now: DateTime.now);
   runApp(
@@ -28,6 +30,13 @@ void main() {
       refreshWidget: () => updateCalorieWidget(store),
     ),
   );
+}
+
+void registerInterLicense() {
+  LicenseRegistry.addLicense(() async* {
+    final text = await rootBundle.loadString('assets/fonts/OFL-Inter.txt');
+    yield LicenseEntryWithLineBreaks(['Inter'], text);
+  });
 }
 
 class CaloSnap extends StatelessWidget {
@@ -50,7 +59,10 @@ class CaloSnap extends StatelessWidget {
   Widget build(BuildContext context) => MaterialApp(
     title: 'CaloSnap',
     debugShowCheckedModeBanner: false,
-    theme: appTheme(),
+    theme: appleTheme(Brightness.light, defaultTargetPlatform),
+    darkTheme: appleTheme(Brightness.dark, defaultTargetPlatform),
+    themeMode: ThemeMode.system,
+    scrollBehavior: const AppleScrollBehavior(),
     home: FutureBuilder<void>(
       future: startup,
       builder: (context, snapshot) {
@@ -146,7 +158,7 @@ class _HomeState extends State<_Home> with WidgetsBindingObserver {
   Future<void> _scan(MealType type) async {
     final day = _day;
     final saved = await Navigator.of(context).push<DateTime>(
-      MaterialPageRoute(
+      CupertinoPageRoute(
         builder: (context) =>
             ScanScreen(store: _store, day: day, mealType: type),
       ),
@@ -170,33 +182,21 @@ class _HomeState extends State<_Home> with WidgetsBindingObserver {
   };
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(Icons.center_focus_strong_rounded, size: 23),
-          const SizedBox(width: 7),
-          Text('CaloSnap', style: Theme.of(context).textTheme.titleLarge),
-        ],
-      ),
-      actions: [
-        if (widget.reminders case final reminders?)
-          IconButton(
-            icon: const Icon(Icons.notifications_outlined),
+  Widget build(BuildContext context) {
+    final reminders = widget.reminders;
+    final reminderButton = reminders == null
+        ? null
+        : IconButton(
+            icon: const Icon(CupertinoIcons.bell, size: 22),
             tooltip: 'Meal reminders',
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (context) => ReminderScreen(reminders: reminders),
-              ),
+            onPressed: () => showAppleSheet<void>(
+              context,
+              (_) => ReminderScreen(reminders: reminders),
             ),
-          ),
-        const SizedBox(width: 8),
-      ],
-    ),
-    body: SafeArea(
-      bottom: false,
-      child: IndexedStack(
+          );
+    return Scaffold(
+      extendBody: true,
+      body: IndexedStack(
         index: _tab,
         children: [
           DiaryScreen(
@@ -208,40 +208,24 @@ class _HomeState extends State<_Home> with WidgetsBindingObserver {
                   : day,
             ),
             onScan: _scan,
+            trailing: reminderButton,
           ),
-          PetScreen(store: _store),
-          WeightScreen(store: _store),
+          PetScreen(store: _store, trailing: reminderButton),
+          WeightScreen(store: _store, trailing: reminderButton),
         ],
       ),
-    ),
-    floatingActionButton: _tab == 0
-        ? FloatingActionButton.extended(
-            onPressed: () => _scan(_suggestedMeal),
-            backgroundColor: lime,
-            foregroundColor: ink,
-            icon: const Icon(Icons.camera_alt_outlined),
-            label: const Text(
+      floatingActionButton: _tab == 0
+          ? PrimaryButton(
               'Log meal',
-              style: TextStyle(fontWeight: FontWeight.w800),
-            ),
-          )
-        : null,
-    bottomNavigationBar: NavigationBar(
-      selectedIndex: _tab,
-      onDestinationSelected: (index) => setState(() => _tab = index),
-      backgroundColor: paper,
-      indicatorColor: lime,
-      destinations: const [
-        NavigationDestination(
-          icon: Icon(Icons.calendar_today_outlined),
-          label: 'Diary',
-        ),
-        NavigationDestination(icon: Icon(Icons.eco_outlined), label: 'Pip'),
-        NavigationDestination(
-          icon: Icon(Icons.insights_outlined),
-          label: 'Progress',
-        ),
-      ],
-    ),
-  );
+              expand: false,
+              onPressed: () => _scan(_suggestedMeal),
+              icon: CupertinoIcons.camera,
+            )
+          : null,
+      bottomNavigationBar: AppleTabBar(
+        selected: _tab,
+        onSelected: (index) => setState(() => _tab = index),
+      ),
+    );
+  }
 }

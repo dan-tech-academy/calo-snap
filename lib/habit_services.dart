@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
@@ -149,6 +150,8 @@ class ReminderScreen extends StatefulWidget {
 class _ReminderScreenState extends State<ReminderScreen> {
   bool _enabled = false;
   List<int> _minutes = List.of(_defaultTimes);
+  bool _savedEnabled = false;
+  List<int> _savedMinutes = _defaultTimes;
   bool _busy = true;
   String? _notice;
 
@@ -165,6 +168,7 @@ class _ReminderScreenState extends State<ReminderScreen> {
         setState(() {
           _enabled = enabled;
           _minutes = times;
+          _rememberSavedSettings();
         });
       }
     } catch (_) {
@@ -176,7 +180,7 @@ class _ReminderScreenState extends State<ReminderScreen> {
     }
   }
 
-  Future<void> _save() async {
+  Future<void> _save({bool dismissOnSuccess = false}) async {
     setState(() {
       _busy = true;
       _notice = null;
@@ -184,6 +188,13 @@ class _ReminderScreenState extends State<ReminderScreen> {
     try {
       final success = await widget.reminders.configure(_enabled, _minutes);
       if (mounted) {
+        if (success) _rememberSavedSettings();
+        if (success &&
+            dismissOnSuccess &&
+            ModalRoute.of(context)?.isCurrent == true) {
+          Navigator.pop(context);
+          return;
+        }
         setState(
           () => _notice = success
               ? (_enabled
@@ -206,59 +217,133 @@ class _ReminderScreenState extends State<ReminderScreen> {
   TimeOfDay _time(int index) =>
       TimeOfDay(hour: _minutes[index] ~/ 60, minute: _minutes[index] % 60);
 
+  void _setEnabled(bool value) => setState(() => _enabled = value);
+
+  void _rememberSavedSettings() {
+    _savedEnabled = _enabled;
+    _savedMinutes = List.of(_minutes);
+  }
+
+  void _done() {
+    if (_enabled == _savedEnabled && listEquals(_minutes, _savedMinutes)) {
+      Navigator.pop(context);
+    } else {
+      _save(dismissOnSuccess: true);
+    }
+  }
+
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Meal reminders')),
-    body: ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        const Eyebrow('MAKE IT A HABIT'),
-        const SizedBox(height: 8),
-        Text(
-          'A gentle nudge.',
-          style: Theme.of(context).textTheme.headlineLarge,
-        ),
-        const SizedBox(height: 8),
-        const Text(
-          'Choose when you usually eat. CaloSnap can remind you to log each meal.',
-          style: TextStyle(color: muted),
-        ),
-        const SizedBox(height: 17),
-        SurfaceCard(
-          color: mist,
-          padding: const EdgeInsets.all(6),
-          child: SwitchListTile(
-            title: const Text('Daily meal reminders'),
-            value: _enabled,
-            onChanged: _busy
-                ? null
-                : (value) => setState(() => _enabled = value),
+  Widget build(BuildContext context) {
+    final colors = context.apple;
+    return SingleChildScrollView(
+      padding: AppleSpace.page,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Meal reminders',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+              ),
+              TextButton(
+                onPressed: _busy ? null : _done,
+                child: const Text('Done'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Choose when you usually eat. CaloSnap can remind you to log each meal.',
+            style: TextStyle(color: colors.secondary),
+          ),
+          const SizedBox(height: 17),
+          MergeSemantics(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              excludeFromSemantics: true,
+              onTap: _busy ? null : () => _setEnabled(!_enabled),
+              child: SurfaceCard(
+                color: colors.elevated,
+                child: Row(
+                  children: [
+                    const Expanded(child: Text('Daily meal reminders')),
+                    CupertinoSwitch(
+                      activeTrackColor: colors.green,
+                      value: _enabled,
+                      onChanged: _busy ? null : _setEnabled,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          for (final (i, meal) in _reminderMeals.indexed) ...[
+            ApplePress(
+              onTap: !_enabled || _busy ? null : () => _pickTime(i),
+              child: SurfaceCard(
+                color: colors.elevated,
+                child: Row(
+                  children: [
+                    Expanded(child: Text(meal.label)),
+                    Text(
+                      _time(i).format(context),
+                      style: TextStyle(
+                        color: _enabled ? colors.action : colors.secondary,
+                      ),
+                    ),
+                    const SizedBox(width: AppleSpace.s),
+                    Icon(
+                      CupertinoIcons.chevron_right,
+                      size: 13,
+                      color: colors.tertiary,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: AppleSpace.s),
+          ],
+          const SizedBox(height: 15),
+          PrimaryButton('Save reminders', onPressed: _busy ? null : _save),
+          if (_notice case final notice?)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Text(notice),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _pickTime(int index) async {
+    const anchor = 2000;
+    final initial = _time(index);
+    var chosen = DateTime(anchor, 1, 1, initial.hour, initial.minute);
+    final time = await showAppleSheet<DateTime>(
+      context,
+      (context) => AppleFormSheet(
+        title: _reminderMeals[index].label,
+        content: SizedBox(
+          height: 175,
+          child: CupertinoDatePicker(
+            mode: CupertinoDatePickerMode.time,
+            initialDateTime: chosen,
+            use24hFormat: MediaQuery.alwaysUse24HourFormatOf(context),
+            onDateTimeChanged: (value) => chosen = value,
           ),
         ),
-        const SizedBox(height: 12),
-        for (final (i, meal) in _reminderMeals.indexed)
-          ListTile(
-            title: Text(meal.label),
-            trailing: Text(_time(i).format(context)),
-            onTap: !_enabled || _busy
-                ? null
-                : () async {
-                    final time = await showTimePicker(
-                      context: context,
-                      initialTime: _time(i),
-                    );
-                    if (time != null && mounted) {
-                      setState(
-                        () => _minutes[i] = time.hour * 60 + time.minute,
-                      );
-                    }
-                  },
-          ),
-        const SizedBox(height: 15),
-        PrimaryButton('Save reminders', onPressed: _busy ? null : _save),
-        if (_notice case final notice?)
-          Padding(padding: const EdgeInsets.only(top: 12), child: Text(notice)),
-      ],
-    ),
-  );
+        action: PrimaryButton(
+          'Set time',
+          onPressed: () => Navigator.pop(context, chosen),
+        ),
+      ),
+    );
+    if (time != null && mounted) {
+      setState(() => _minutes[index] = time.hour * 60 + time.minute);
+    }
+  }
 }

@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -11,12 +12,14 @@ class DiaryScreen extends StatelessWidget {
     required this.day,
     required this.onDay,
     required this.onScan,
+    this.trailing,
     super.key,
   });
   final DiaryStore store;
   final DateTime day;
   final ValueChanged<DateTime> onDay;
   final ValueChanged<MealType> onScan;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -24,38 +27,30 @@ class DiaryScreen extends StatelessWidget {
     final consumed = store.totals(day);
     final meals = store.meals(day);
     final today = dayKey(day) == dayKey(store.now());
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+    final c = context.apple;
+    return ApplePage(
+      title: today ? 'Today’s diary' : 'Your diary',
+      trailing: trailing,
+      padding: AppleSpace.page.copyWith(bottom: 88),
       children: [
         Row(
           children: [
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Eyebrow(
-                    DateFormat(
-                      'EEEE, MMM d',
-                      'en_US',
-                    ).format(day).toUpperCase(),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    today ? 'Today’s diary' : 'Your diary',
-                    style: Theme.of(context).textTheme.headlineMedium,
-                  ),
-                ],
+              child: Eyebrow(
+                DateFormat('EEEE, MMM d', 'en_US').format(day).toUpperCase(),
               ),
             ),
-            IconButton.outlined(
+            IconButton.filledTonal(
               tooltip: 'Previous day',
-              icon: const Icon(Icons.chevron_left),
+              icon: const Icon(CupertinoIcons.chevron_left, size: 17),
+              style: IconButton.styleFrom(backgroundColor: c.card),
               onPressed: () => onDay(calendarDay(day, -1)),
             ),
             const SizedBox(width: 5),
-            IconButton.outlined(
+            IconButton.filledTonal(
               tooltip: 'Next day',
-              icon: const Icon(Icons.chevron_right),
+              icon: const Icon(CupertinoIcons.chevron_right, size: 17),
+              style: IconButton.styleFrom(backgroundColor: c.card),
               onPressed: today ? null : () => onDay(calendarDay(day, 1)),
             ),
           ],
@@ -71,29 +66,16 @@ class DiaryScreen extends StatelessWidget {
                 'Protein',
                 consumed.protein,
                 target.protein,
-                lavender,
-                const Color(0xFF7764A4),
+                c.protein,
               ),
             ),
             const SizedBox(width: 7),
             Expanded(
-              child: _MacroBar(
-                'Carbs',
-                consumed.carbs,
-                target.carbs,
-                mist,
-                const Color(0xFF5D793F),
-              ),
+              child: _MacroBar('Carbs', consumed.carbs, target.carbs, c.blue),
             ),
             const SizedBox(width: 7),
             Expanded(
-              child: _MacroBar(
-                'Fat',
-                consumed.fat,
-                target.fat,
-                peach,
-                const Color(0xFFA0563A),
-              ),
+              child: _MacroBar('Fat', consumed.fat, target.fat, c.yellow),
             ),
           ],
         ),
@@ -107,9 +89,9 @@ class DiaryScreen extends StatelessWidget {
               ),
             ),
             DecoratedBox(
-              decoration: BoxDecoration(
-                color: lime,
-                borderRadius: BorderRadius.circular(30),
+              decoration: ShapeDecoration(
+                color: c.tint(c.orange),
+                shape: AppleShape.capsule,
               ),
               child: Padding(
                 padding: const EdgeInsets.symmetric(
@@ -118,7 +100,7 @@ class DiaryScreen extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.local_fire_department_outlined, size: 17),
+                    Icon(CupertinoIcons.flame_fill, size: 17, color: c.action),
                     const SizedBox(width: 3),
                     Text(
                       '${store.streak}-day streak',
@@ -145,7 +127,7 @@ class DiaryScreen extends StatelessWidget {
         if (store.cloudNotice case final notice?)
           Padding(
             padding: const EdgeInsets.only(top: 12),
-            child: Text(notice, style: const TextStyle(color: muted)),
+            child: Text(notice, style: TextStyle(color: c.secondary)),
           ),
       ],
     );
@@ -160,47 +142,60 @@ class _EnergyCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final format = NumberFormat.decimalPattern('en');
     final remaining = target - eaten;
+    final c = context.apple;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     return SurfaceCard(
-      color: ink,
       child: Row(
         children: [
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Eyebrow('DAILY ENERGY', color: lime),
+                Eyebrow('DAILY ENERGY', color: c.action),
                 const SizedBox(height: 8),
                 Text(
                   format.format(eaten),
-                  style: Theme.of(context).textTheme.headlineMedium
-                      ?.copyWith(color: Colors.white),
+                  style: Theme.of(context).textTheme.displaySmall,
                 ),
-                const Text(
-                  'kcal eaten',
-                  style: TextStyle(color: Colors.white70),
-                ),
+                Text('kcal eaten', style: TextStyle(color: c.secondary)),
                 const SizedBox(height: 10),
                 Text(
                   'Goal: ${format.format(target)} kcal',
-                  style: const TextStyle(color: Colors.white70),
+                  style: TextStyle(color: c.secondary),
                 ),
               ],
             ),
           ),
           SizedBox(
-            height: 112,
-            width: 112,
+            height: 118,
+            width: 118,
             child: Stack(
               alignment: Alignment.center,
               children: [
                 Positioned.fill(
-                  child: CircularProgressIndicator(
-                    value: (eaten / target).clamp(0, 1),
-                    strokeWidth: 8,
-                    color: lime,
-                    backgroundColor: const Color(0xFF41564A),
-                    strokeCap: StrokeCap.round,
-                    semanticsLabel: 'Daily calorie progress',
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween(
+                      begin: 0,
+                      end: target > 0
+                          ? (eaten / target).clamp(0, 1).toDouble()
+                          : 0,
+                    ),
+                    duration: reduceMotion
+                        ? Duration.zero
+                        : const Duration(milliseconds: 800),
+                    curve: Curves.easeOutCubic,
+                    builder: (context, value, child) =>
+                        CircularProgressIndicator(
+                          value: value,
+                          strokeWidth: 11,
+                          strokeAlign: -1,
+                          color: c.orange,
+                          backgroundColor: c.orange.withValues(alpha: .15),
+                          strokeCap: StrokeCap.round,
+                          padding: EdgeInsets.zero,
+                          trackGap: 0,
+                          semanticsLabel: 'Daily calorie progress',
+                        ),
                   ),
                 ),
                 Column(
@@ -208,15 +203,11 @@ class _EnergyCard extends StatelessWidget {
                   children: [
                     Text(
                       format.format(remaining.abs()),
-                      style: Theme.of(context).textTheme.titleLarge
-                          ?.copyWith(color: Colors.white),
+                      style: Theme.of(context).textTheme.titleLarge,
                     ),
                     Text(
                       remaining < 0 ? 'kcal over' : 'kcal left',
-                      style: const TextStyle(
-                        color: Colors.white70,
-                        fontSize: 11,
-                      ),
+                      style: TextStyle(color: c.secondary, fontSize: 11),
                     ),
                   ],
                 ),
@@ -230,21 +221,14 @@ class _EnergyCard extends StatelessWidget {
 }
 
 class _MacroBar extends StatelessWidget {
-  const _MacroBar(
-    this.label,
-    this.amount,
-    this.target,
-    this.color,
-    this.accent,
-  );
+  const _MacroBar(this.label, this.amount, this.target, this.accent);
   final String label;
   final int amount, target;
-  final Color color, accent;
+  final Color accent;
 
   @override
   Widget build(BuildContext context) => SurfaceCard(
-    color: color,
-    padding: const EdgeInsets.all(11),
+    padding: const EdgeInsets.all(AppleSpace.m),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -282,19 +266,20 @@ class _MealCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final kcal = entries.fold(0, (value, meal) => value + meal.nutrition.kcal);
     final dishes = entries.expand((meal) => meal.dishes).toList();
+    final c = context.apple;
     final (icon, accent) = switch (type) {
-      MealType.breakfast => (Icons.light_mode_outlined, peach),
-      MealType.lunch => (Icons.restaurant_outlined, mist),
-      MealType.dinner => (Icons.nightlight_outlined, lavender),
-      MealType.snack => (Icons.cookie_outlined, peach),
+      MealType.breakfast => (CupertinoIcons.sunrise, c.orange),
+      MealType.lunch => (CupertinoIcons.sun_max, c.green),
+      MealType.dinner => (CupertinoIcons.moon_stars, c.purple),
+      MealType.snack => (CupertinoIcons.bolt, c.blue),
     };
     return SurfaceCard(
       padding: const EdgeInsets.fromLTRB(12, 7, 6, 7),
       child: Row(
         children: [
           CircleAvatar(
-            backgroundColor: accent,
-            foregroundColor: ink,
+            backgroundColor: c.tint(accent),
+            foregroundColor: c.label,
             child: Icon(icon, size: 19),
           ),
           const SizedBox(width: 10),
@@ -312,7 +297,7 @@ class _MealCard extends StatelessWidget {
                       : dishes.map((dish) => dish.name).join(' · '),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: muted, fontSize: 12),
+                  style: TextStyle(color: c.secondary, fontSize: 12),
                 ),
               ],
             ),
@@ -325,7 +310,7 @@ class _MealCard extends StatelessWidget {
           IconButton(
             tooltip: 'Log ${type.label.toLowerCase()}',
             onPressed: onTap,
-            icon: const Icon(Icons.add_circle_outline, size: 22),
+            icon: const Icon(CupertinoIcons.plus_circle_fill, size: 22),
           ),
         ],
       ),
@@ -334,8 +319,9 @@ class _MealCard extends StatelessWidget {
 }
 
 class PetScreen extends StatelessWidget {
-  const PetScreen({required this.store, super.key});
+  const PetScreen({required this.store, this.trailing, super.key});
   final DiaryStore store;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -343,20 +329,20 @@ class PetScreen extends StatelessWidget {
     final streak = store.streak;
     final fed = store.meals(today).isNotEmpty;
     final grown = streak >= 3;
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+    final c = context.apple;
+    return ApplePage(
+      title: 'Meet Pip.',
+      trailing: trailing,
       children: [
         const Eyebrow('YOUR HABIT COMPANION'),
-        const SizedBox(height: 9),
-        Text('Meet Pip.', style: Theme.of(context).textTheme.headlineLarge),
-        const SizedBox(height: 8),
-        const Text(
+        const SizedBox(height: AppleSpace.s),
+        Text(
           'Pip celebrates showing up, not eating less.',
-          style: TextStyle(color: muted),
+          style: TextStyle(color: c.secondary),
         ),
         const SizedBox(height: 18),
         SurfaceCard(
-          color: mist,
+          color: c.tint(c.orange),
           child: Column(
             children: [
               Eyebrow(grown ? 'LEVEL 2 · LITTLE SPROUT' : 'LEVEL 1 · SEEDLING'),
@@ -385,7 +371,6 @@ class PetScreen extends StatelessWidget {
         ),
         const SizedBox(height: 14),
         SurfaceCard(
-          color: lavender,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -432,8 +417,10 @@ class _StreakDay extends StatelessWidget {
       children: [
         CircleAvatar(
           radius: 15,
-          backgroundColor: done ? ink : Colors.white,
-          foregroundColor: done ? lime : muted,
+          backgroundColor: done ? context.apple.orange : context.apple.elevated,
+          foregroundColor: done
+              ? context.apple.onAccent
+              : context.apple.secondary,
           child: Icon(done ? Icons.check : Icons.remove, size: 16),
         ),
         const SizedBox(height: 3),

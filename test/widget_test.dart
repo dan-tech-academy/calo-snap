@@ -1,11 +1,16 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:calosnap/design.dart';
 import 'package:calosnap/diary_store.dart';
+import 'package:calosnap/habit_services.dart';
 import 'package:calosnap/main.dart';
 import 'package:calosnap/nutrition.dart';
 import 'package:calosnap/purchases.dart';
 import 'package:calosnap/scan_screen.dart';
+import 'package:calosnap/weight_screen.dart';
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart';
@@ -33,6 +38,22 @@ class _ResumeDiaryStore extends DiaryStore {
 
   @override
   void retryPendingPhotos() => retryCount++;
+}
+
+class _FakeReminders extends MealReminders {
+  _FakeReminders() : super(_MemoryPreferences());
+
+  bool? savedEnabled;
+  bool canSave = false;
+
+  @override
+  Future<(bool, List<int>)> read() async => (false, [480, 750, 1140]);
+
+  @override
+  Future<bool> configure(bool enabled, List<int> minutes) async {
+    savedEnabled = enabled;
+    return canSave;
+  }
 }
 
 class _DelayedPreferences extends _MemoryPreferences {
@@ -67,6 +88,161 @@ class _LostPhotoPicker extends ImagePicker {
 }
 
 void main() {
+  testWidgets('the bundled Inter OFL is registered with Flutter', (
+    tester,
+  ) async {
+    registerInterLicense();
+    final notice = await tester.runAsync(() async {
+      final license = await LicenseRegistry.licenses.firstWhere(
+        (entry) => entry.packages.contains('Inter'),
+      );
+      return license.paragraphs.map((paragraph) => paragraph.text).join(' ');
+    });
+    expect(notice, contains('SIL OPEN FONT LICENSE'));
+  });
+
+  testWidgets(
+    'Done saves reminder edits, but does not resave unchanged settings',
+    (tester) async {
+      final reminders = _FakeReminders();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => showAppleSheet<void>(
+                  context,
+                  (_) => ReminderScreen(reminders: reminders),
+                ),
+                child: const Text('Open reminders'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open reminders'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+      expect(find.text('Meal reminders'), findsNothing);
+      expect(reminders.savedEnabled, isNull);
+
+      await tester.tap(find.text('Open reminders'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(CupertinoSwitch));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(CupertinoSwitch));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+      expect(find.text('Meal reminders'), findsNothing);
+      expect(reminders.savedEnabled, isNull);
+
+      await tester.tap(find.text('Open reminders'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(CupertinoSwitch));
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+      expect(reminders.savedEnabled, isTrue);
+      expect(find.textContaining('Allow notifications'), findsOneWidget);
+      reminders.canSave = true;
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+      expect(find.text('Meal reminders'), findsNothing);
+    },
+  );
+
+  testWidgets('the reminder label toggles the accessible switch row', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: ReminderScreen(reminders: _FakeReminders())),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final label = find.text('Daily meal reminders');
+    await tester.tap(label);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<CupertinoSwitch>(find.byType(CupertinoSwitch)).value,
+      isTrue,
+    );
+    expect(
+      tester.getSemantics(label),
+      isSemantics(
+        label: 'Daily meal reminders',
+        hasToggledState: true,
+        isToggled: true,
+        hasTapAction: true,
+      ),
+    );
+  });
+
+  testWidgets('the diary uses system brightness and the Apple palette', (
+    tester,
+  ) async {
+    final dispatcher = tester.binding.platformDispatcher;
+    dispatcher.platformBrightnessTestValue = Brightness.dark;
+    addTearDown(dispatcher.clearPlatformBrightnessTestValue);
+    final store = _ResumeDiaryStore(_MemoryPreferences());
+    await store.completeOnboarding(const Profile());
+    await tester.pumpWidget(
+      CaloSnap(
+        store: store,
+        startup: store.load(),
+        purchases: PreviewPurchaseService(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final diary = tester.element(find.byType(ApplePage).first);
+    expect(diary.apple.background, const Color(0xFF000000));
+    expect(diary.apple.orange, const Color(0xFFFF9F0A));
+    dispatcher.platformBrightnessTestValue = Brightness.light;
+    await tester.pumpAndSettle();
+    expect(diary.apple.background, const Color(0xFFF2F2F7));
+    expect(diary.apple.orange, const Color(0xFFFF9500));
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('Progress uses contrasting dark segment and weekday labels', (
+    tester,
+  ) async {
+    final store = _ResumeDiaryStore(_MemoryPreferences());
+    await store.completeOnboarding(const Profile());
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: appleTheme(Brightness.dark, TargetPlatform.android),
+        home: Scaffold(body: WeightScreen(store: store)),
+      ),
+    );
+    final segments = find.byType(AppleSegments<bool>);
+    final track = tester.widget<DecoratedBox>(
+      find.descendant(of: segments, matching: find.byType(DecoratedBox)).first,
+    );
+    final thumb = tester.widget<DecoratedBox>(
+      find.descendant(
+        of: find.byType(AnimatedAlign),
+        matching: find.byType(DecoratedBox),
+      ),
+    );
+    final trackColor = Color.alphaBlend(
+      (track.decoration as ShapeDecoration).color!,
+      tester.element(segments).apple.card,
+    );
+    final thumbColor = Color.alphaBlend(
+      (thumb.decoration as ShapeDecoration).color!,
+      trackColor,
+    );
+    final contrast =
+        (thumbColor.computeLuminance() + .05) /
+        (trackColor.computeLuminance() + .05);
+    expect(contrast, greaterThanOrEqualTo(3));
+    final day = tester.widget<Text>(find.text('Sat'));
+    expect(day.style?.color, const Color(0xFFAEAEB2));
+    expect(day.style?.fontWeight, FontWeight.w600);
+  });
+
   testWidgets('shows a recovered photo even if clearing its source fails', (
     tester,
   ) async {
@@ -159,6 +335,27 @@ void main() {
         await tester.pumpAndSettle();
       }
 
+      Future<void> tapAndCheckSlide(Finder button, int direction) async {
+        await tester.tap(button);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 45));
+        final translated = find.descendant(
+          of: find.byType(AppleContentTransition),
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is FractionalTranslation &&
+                widget.translation.dx * direction > 0 &&
+                widget.child is Opacity &&
+                (widget.child as Opacity).opacity < 1,
+          ),
+        );
+        expect(translated, findsOneWidget);
+        await tester.pumpAndSettle();
+      }
+
+      expect(find.text('Eat well.\nSnap easy.'), findsOneWidget);
+      await tapAndCheckSlide(find.text('Get started'), 1);
+      await tapAndCheckSlide(find.byTooltip('Back'), -1);
       expect(find.text('Eat well.\nSnap easy.'), findsOneWidget);
       await tap('Get started');
       await tap('Continue');
@@ -174,10 +371,13 @@ void main() {
         findsOneWidget,
       );
       await tap('Continue in preview');
-      expect(find.text('Today’s diary'), findsOneWidget);
+      final navigation = tester.widget<CupertinoSliverNavigationBar>(
+        find.byType(CupertinoSliverNavigationBar).first,
+      );
+      expect((navigation.largeTitle as Text).data, 'Today’s diary');
 
       await tap('Log meal');
-      await tap('Try a sample estimate');
+      await tapAndCheckSlide(find.text('Try a sample estimate'), 1);
       expect(find.text('SAMPLE ESTIMATE · NOT LIVE AI'), findsOneWidget);
       await tester.tap(find.byTooltip('Edit portion').first);
       await tester.pumpAndSettle();
