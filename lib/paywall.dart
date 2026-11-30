@@ -41,6 +41,7 @@ class PurchasePaywall extends StatefulWidget {
 class _PurchasePaywallState extends State<PurchasePaywall> {
   Map<SubscriptionPlan, SubscriptionOffer>? _offers;
   SubscriptionPlan _plan = SubscriptionPlan.yearly;
+  bool _entitlementChecked = false;
   bool _busy = false;
   String? _loadError;
   String? _notice;
@@ -52,9 +53,6 @@ class _PurchasePaywallState extends State<PurchasePaywall> {
     super.initState();
     _purchases.addListener(_onEntitlementChange);
     _load();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _onEntitlementChange();
-    });
   }
 
   @override
@@ -64,12 +62,29 @@ class _PurchasePaywallState extends State<PurchasePaywall> {
   }
 
   void _onEntitlementChange() {
-    if (_purchases.hasPro && !_busy) _perform(widget.onUnlocked);
+    if (_entitlementChecked && _purchases.hasPro && !_busy) {
+      _perform(widget.onUnlocked);
+    }
   }
 
   Future<void> _load() async {
     setState(() => _loadError = null);
-    _purchases.refresh().catchError((Object _) {});
+    try {
+      await _purchases.refresh();
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => _loadError = 'Could not check your subscription status.',
+        );
+      }
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _entitlementChecked = true);
+    if (_purchases.hasPro) {
+      _onEntitlementChange();
+      return;
+    }
     try {
       final offers = await _purchases.loadOffers();
       if (!mounted) return;
@@ -130,6 +145,7 @@ class _PurchasePaywallState extends State<PurchasePaywall> {
   @override
   Widget build(BuildContext context) {
     final preview = _purchases.isPreview;
+    final hasPro = _entitlementChecked && _purchases.hasPro;
     final selected = _offers?[_plan];
     final trial = selected?.trial;
     final c = context.apple;
@@ -166,7 +182,9 @@ class _PurchasePaywallState extends State<PurchasePaywall> {
                         ?.copyWith(color: c.secondary),
                   ),
                   const SizedBox(height: 16),
-                  if (_loadError case final message?) ...[
+                  if (hasPro)
+                    const Text('CaloSnap Plus is active.')
+                  else if (_loadError case final message?) ...[
                     Text(message),
                     TextButton(
                       onPressed: _busy ? null : _load,
@@ -218,7 +236,7 @@ class _PurchasePaywallState extends State<PurchasePaywall> {
                 if (_notice case final notice?)
                   Semantics(liveRegion: true, child: Text(notice)),
                 PrimaryButton(
-                  _purchases.hasPro
+                  hasPro
                       ? 'Continue'
                       : trial == null
                       ? 'Subscribe'
@@ -226,7 +244,7 @@ class _PurchasePaywallState extends State<PurchasePaywall> {
                   icon: CupertinoIcons.sparkles,
                   onPressed: _busy
                       ? null
-                      : _purchases.hasPro
+                      : hasPro
                       ? () => _perform(widget.onUnlocked)
                       : selected == null
                       ? null

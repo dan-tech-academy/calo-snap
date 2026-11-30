@@ -63,6 +63,8 @@ class _FakePurchases extends PurchaseService {
   bool _active;
   PurchaseOutcome nextPurchase = PurchaseOutcome.cancelled;
   SubscriptionPlan? purchasedPlan;
+  Future<void>? pendingRefresh;
+  int offerLoads = 0;
   int manageCount = 0;
 
   @override
@@ -74,10 +76,16 @@ class _FakePurchases extends PurchaseService {
   }
 
   @override
-  Future<Map<SubscriptionPlan, SubscriptionOffer>> loadOffers() async => const {
-    SubscriptionPlan.yearly: SubscriptionOffer('€38.99'),
-    SubscriptionPlan.monthly: SubscriptionOffer('€6.99', trial: '1 week'),
-  };
+  Future<void> refresh() async => await pendingRefresh;
+
+  @override
+  Future<Map<SubscriptionPlan, SubscriptionOffer>> loadOffers() async {
+    offerLoads++;
+    return const {
+      SubscriptionPlan.yearly: SubscriptionOffer('€38.99'),
+      SubscriptionPlan.monthly: SubscriptionOffer('€6.99', trial: '1 week'),
+    };
+  }
 
   @override
   Future<PurchaseOutcome> subscribe(SubscriptionPlan plan) async {
@@ -130,6 +138,47 @@ class _LostPhotoPicker extends ImagePicker {
 }
 
 void main() {
+  testWidgets('the paywall waits for CustomerInfo and skips offers for Pro', (
+    tester,
+  ) async {
+    final firstRefresh = Completer<void>();
+    final purchases = _FakePurchases()..pendingRefresh = firstRefresh.future;
+    var unlocks = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PurchasePaywall(
+          purchases: purchases,
+          onUnlocked: () async {
+            unlocks++;
+          },
+        ),
+      ),
+    );
+
+    final subscribe = find.widgetWithText(PrimaryButton, 'Subscribe');
+    expect(tester.widget<PrimaryButton>(subscribe).onPressed, isNull);
+    expect(purchases.offerLoads, 0);
+    firstRefresh.completeError(StateError('Store offline'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Could not check your subscription status.'),
+      findsOneWidget,
+    );
+    expect(tester.widget<PrimaryButton>(subscribe).onPressed, isNull);
+
+    final retry = Completer<void>();
+    purchases.pendingRefresh = retry.future;
+    await tester.tap(find.text('Retry'));
+    await tester.pump();
+    purchases.setPro(true);
+    expect(unlocks, 0);
+    retry.complete();
+    await tester.pumpAndSettle();
+    expect(unlocks, 1);
+    expect(purchases.offerLoads, 0);
+    expect(subscribe, findsNothing);
+  });
+
   testWidgets(
     'paywall displays localized offers and handles cancellation, pending and restore',
     (tester) async {
