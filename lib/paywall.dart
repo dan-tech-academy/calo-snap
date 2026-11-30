@@ -77,10 +77,7 @@ class _PurchasePaywallState extends State<PurchasePaywall> {
   }
 
   Future<void> _load() async {
-    if (_proStatus == false) {
-      await _loadOffers();
-      return;
-    }
+    final retryOffers = _proStatus == false;
     setState(() => _loadError = null);
     try {
       await _purchases.refresh();
@@ -92,7 +89,9 @@ class _PurchasePaywallState extends State<PurchasePaywall> {
         return;
       }
     }
-    if (mounted) _onEntitlementChange();
+    if (!mounted) return;
+    _onEntitlementChange();
+    if (retryOffers && _proStatus == false) await _loadOffers();
   }
 
   Future<void> _loadOffers() async {

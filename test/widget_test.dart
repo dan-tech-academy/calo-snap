@@ -64,6 +64,8 @@ class _FakePurchases extends PurchaseService {
   PurchaseOutcome nextPurchase = PurchaseOutcome.cancelled;
   SubscriptionPlan? purchasedPlan;
   Future<void>? pendingRefresh;
+  bool? statusOnRefresh;
+  Object? offerError;
   int offerLoads = 0;
   int manageCount = 0;
 
@@ -79,12 +81,13 @@ class _FakePurchases extends PurchaseService {
   @override
   Future<void> refresh() async {
     await pendingRefresh;
-    setPro(_active ?? false);
+    _active = statusOnRefresh ?? _active ?? false;
   }
 
   @override
   Future<Map<SubscriptionPlan, SubscriptionOffer>> loadOffers() async {
     offerLoads++;
+    if (offerError case final error?) throw error;
     return const {
       SubscriptionPlan.yearly: SubscriptionOffer('€38.99'),
       SubscriptionPlan.monthly: SubscriptionOffer('€6.99', trial: '1 week'),
@@ -185,6 +188,35 @@ void main() {
       },
     );
   }
+
+  testWidgets('Retry discovers newly active Pro without a store push update', (
+    tester,
+  ) async {
+    final purchases = _FakePurchases()
+      ..offerError = StateError('Store offline');
+    var unlocked = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PurchasePaywall(
+          purchases: purchases,
+          onUnlocked: () async {
+            unlocked++;
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Could not load store offers.'), findsOneWidget);
+    expect(purchases.offerLoads, 1);
+    expect(unlocked, 0);
+
+    purchases.statusOnRefresh = true;
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+    expect(unlocked, 1);
+    expect(purchases.offerLoads, 1);
+    expect(find.text('Retry'), findsNothing);
+  });
 
   testWidgets(
     'paywall displays localized offers and handles cancellation, pending and restore',
