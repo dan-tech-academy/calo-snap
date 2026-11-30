@@ -1,11 +1,11 @@
-![CaloSnap — Eat well. Snap easy.](docs/banner.svg)
+![CaloSnap — Eat well. Snap easy.](docs/banner.png)
 
-[![Flutter CI](https://github.com/dan-tech-academy/calo-snap/actions/workflows/flutter.yml/badge.svg?branch=devin%2Fcalo-snap-mvp)](https://github.com/dan-tech-academy/calo-snap/actions/workflows/flutter.yml)
-![Flutter](https://img.shields.io/badge/Flutter-3.47.7-02569B?logo=flutter)
-![Firebase](https://img.shields.io/badge/Firebase-AI_Logic-FFCA28?logo=firebase)
+[![Flutter CI on main](https://github.com/dan-tech-academy/calo-snap/actions/workflows/flutter.yml/badge.svg?branch=main)](https://github.com/dan-tech-academy/calo-snap/actions/workflows/flutter.yml?query=branch%3Amain)
+[![Flutter 3.47.7](https://img.shields.io/badge/Flutter-3.47.7-02569B?logo=flutter)](https://flutter.dev/)
+[![Firebase AI Logic](https://img.shields.io/badge/Firebase-AI_Logic-FFCA28?logo=firebase)](https://firebase.google.com/docs/ai-logic)
 ![Platforms](https://img.shields.io/badge/platforms-Android%20%7C%20iOS-172A21)
 
-CaloSnap is a photo-first food diary. Take a meal photo, review the estimated portions and macros, then save it to the diary. A daily calorie budget, weekly weight chart, and a pet named Pip help turn logging into a habit. The app is in English and supports both metric and US weight units.
+**CaloSnap is a photo-first food diary for people who want to track calories and macros without looking up every ingredient.** Snap a meal, check the estimated dishes and portions, and save it in a few taps. At a glance, see what you've eaten and how much remains in your daily budget. Pip, the app's little pet, makes the logging streak visible.
 
 ## Contents
 
@@ -16,7 +16,8 @@ CaloSnap is a photo-first food diary. Take a meal photo, review the estimated po
 - [Connect RevenueCat](#connect-revenuecat)
 - [Architecture](#architecture)
 - [Checks](#checks)
-- [What remains before release](#what-remains-before-release)
+- [Roadmap](#what-remains-before-release)
+- [Status](#status)
 
 ## Features
 
@@ -31,25 +32,36 @@ CaloSnap is a photo-first food diary. Take a meal photo, review the estimated po
 | Home screen | Android calorie widget shows calories left or over. Android may delay updating the widget at midnight while the app is closed. |
 | Subscription | Monthly and yearly RevenueCat offers, localized prices, eligible introductory offers, and purchase restoration. Builds without a RevenueCat key show a non-charging preview. |
 
+**Apple-style interface.** Android and iOS share a borderless, orange-accented design with grouped surfaces, collapsing titles, and automatic system light/dark mode.
+
+### From the first photo to a daily habit
+
+1. **Set a target.** Choose a weight goal, pace, and activity level. Review your daily calorie, protein, carb, and fat targets before entering the diary.
+2. **Review before logging.** A camera or gallery photo goes to Gemini through Firebase AI Logic. The returned dish list includes estimated grams, kcal, and macros; adjust portions, add or remove dishes, and choose the meal slot. You can also enter a meal without a photo.
+3. **Come back at the next meal.** The diary shows a calorie ring, macro progress, and recent days. Pip responds to logging, the weekly chart shows weight trends, and optional reminders and the Android widget keep the next action close at hand.
+
 ## Screenshots
 
-Android emulator captures. Android and iOS share the same interface and follow the system light or dark appearance. The review screen explicitly shows a **sample estimate**, not a response from live AI.
+Real Android emulator captures in both system appearances. The meal review shows a **built-in sample**, not a live AI response. The paywall shows **preview prices**, not store offers.
 
-| Onboarding | Personalized plan | Subscription preview |
-| :---: | :---: | :---: |
-| <img src="docs/screenshots/01-onboarding.png" width="220" alt="CaloSnap onboarding"> | <img src="docs/screenshots/02-plan.png" width="220" alt="Daily calories and macro targets"> | <img src="docs/screenshots/03-paywall.png" width="220" alt="Monthly and yearly preview offers"> |
-
-| Daily diary | Meal review (sample) | Pip | Weight chart |
-| :---: | :---: | :---: | :---: |
-| <img src="docs/screenshots/04-diary.png" width="190" alt="Calorie and macro diary"> | <img src="docs/screenshots/05-scan-result.png" width="190" alt="Sample meal nutrition estimate"> | <img src="docs/screenshots/06-pip.png" width="190" alt="Pip with the daily streak"> | <img src="docs/screenshots/07-weight.png" width="190" alt="Weekly weight chart"> |
-
-See also: [dark mode gallery](docs/screenshots/dark), [reminders sheet](docs/screenshots/08-reminders.png), and [Android home widget](docs/screenshots/09-widget.png).
+| Screen | Light | Dark |
+| :--- | :---: | :---: |
+| Onboarding | <img src="docs/screenshots/01-onboarding.png" width="220" alt="CaloSnap onboarding, light mode"> | <img src="docs/screenshots/dark/01-onboarding.png" width="220" alt="CaloSnap onboarding, dark mode"> |
+| Personalized plan | <img src="docs/screenshots/02-plan.png" width="220" alt="Daily calorie and macro goals, light mode"> | <img src="docs/screenshots/dark/02-plan.png" width="220" alt="Daily calorie and macro goals, dark mode"> |
+| Subscription preview | <img src="docs/screenshots/03-paywall.png" width="220" alt="Example monthly and yearly subscription options, light mode"> | <img src="docs/screenshots/dark/03-paywall.png" width="220" alt="Example monthly and yearly subscription options, dark mode"> |
+| Diary | <img src="docs/screenshots/04-diary.png" width="220" alt="Daily calorie ring, macros, and meals, light mode"> | <img src="docs/screenshots/dark/04-diary.png" width="220" alt="Daily calorie ring, macros, and meals, dark mode"> |
+| Meal review | <img src="docs/screenshots/05-scan-result.png" width="220" alt="Sample meal estimate with editable portions, light mode"> | <img src="docs/screenshots/dark/05-scan-result.png" width="220" alt="Sample meal estimate with editable portions, dark mode"> |
+| Pip | <img src="docs/screenshots/06-pip.png" width="220" alt="Pip and the daily logging streak, light mode"> | <img src="docs/screenshots/dark/06-pip.png" width="220" alt="Pip and the daily logging streak, dark mode"> |
+| Weight chart | <img src="docs/screenshots/07-weight.png" width="220" alt="Weekly weight chart, light mode"> | <img src="docs/screenshots/dark/07-weight.png" width="220" alt="Weekly weight chart, dark mode"> |
+| Meal reminders | <img src="docs/screenshots/08-reminders.png" width="220" alt="Meal reminder times and toggle, light mode"> | <img src="docs/screenshots/dark/08-reminders.png" width="220" alt="Meal reminder times and toggle, dark mode"> |
+| Android widget | <img src="docs/screenshots/09-widget.png" width="220" alt="CaloSnap home screen widget, light mode"> | <img src="docs/screenshots/dark/09-widget.png" width="220" alt="CaloSnap home screen widget, dark mode"> |
 
 ## Run locally
 
-Install Flutter 3.47.7 (Dart 3.13.5) and run `flutter doctor`. Android needs an SDK with API 36 and Java 17; iOS requires macOS and Xcode. Both use the bundle ID `app.calosnap`.
+Install **Flutter 3.47.7** (Dart 3.13.5; the version pinned in CI). Android needs SDK API 36 and Java 17; iOS requires macOS and Xcode. Both use the bundle ID `app.calosnap`.
 
 ```sh
+flutter doctor
 flutter pub get
 flutter devices
 flutter run
@@ -64,6 +76,9 @@ To pin the widget on Android, long-press the launcher home screen, choose **Widg
 1. Create a Firebase project and register the Android and iOS apps as `app.calosnap`.
 2. In the Firebase console, enable **Authentication → Sign-in method → Anonymous**, create a **Cloud Firestore** database, and create a **Cloud Storage** bucket. Cloud Storage might require the Blaze plan; check current pricing before enabling it.
 3. Open **Firebase AI Logic → Get started** and choose the **Gemini Developer API** backend. Complete its setup in the console. The app defaults to `gemini-2.5-flash`. If it is unavailable for your project, choose a supported multimodal Flash model using `--dart-define=FIREBASE_AI_MODEL=<model-id>`.
+
+   Before enabling [App Check enforcement for Firebase AI Logic](https://firebase.google.com/docs/ai-logic/app-check), register the apps in the Firebase App Check console and follow the [Flutter App Check setup](https://firebase.google.com/docs/app-check/flutter/default-providers). This checkout does **not** activate App Check. Add and initialize the Flutter App Check SDK before making Firebase requests. Use Play Integrity on Android and App Attest or DeviceCheck on iOS; use a registered debug token only for local testing. Verify valid requests before enforcing, and set AI usage limits before shipping.
+
 4. Install the [Firebase CLI](https://firebase.google.com/docs/cli) and the FlutterFire CLI. Select the same Firebase project:
 
    ```sh
@@ -102,7 +117,25 @@ To pin the widget on Android, long-press the launcher home screen, choose **Widg
 - `lib/habit_services.dart`: reminder scheduling and Android widget projection.
 - Firebase paths: `users/{uid}` for profile, `users/{uid}/days/{date}/meals/{id}` for logs, `users/{uid}/weights/{date}` for weigh-ins, and Storage `users/{uid}/meals/{date}/{id}` for photos. Rules restrict access to the authenticated owner.
 
-Before Firebase is configured, Profile, diary entries, and weight persist on the current device. The preview does not retroactively upload local-only entries. Anonymous accounts are not linked across devices or guaranteed to survive data clearing.
+The diary writes to local storage first. Without Firebase, profile, meals, and weight remain on the device. The preview does not retroactively upload local-only entries. Anonymous accounts are not linked across devices or guaranteed to survive data clearing.
+
+| App layer | Where to look |
+| --- | --- |
+| App shell and theme | [`main.dart`](lib/main.dart), [`apple_theme.dart`](lib/apple_theme.dart), [`design.dart`](lib/design.dart): startup, navigation, shared light/dark tokens, and components |
+| User flows | [`onboarding.dart`](lib/onboarding.dart), [`scan_screen.dart`](lib/scan_screen.dart), [`diary_screen.dart`](lib/diary_screen.dart), [`weight_screen.dart`](lib/weight_screen.dart): plan, meal review and editing, diary and Pip, and weekly trends |
+| Photo uploads | [`meal_photo_outbox.dart`](lib/meal_photo_outbox.dart): durable local staging for pending uploads, with retry on startup or resume when Firebase is connected |
+
+### Firebase data model
+
+| Service | Path | Data |
+| --- | --- | --- |
+| Firestore | `users/{uid}` | Profile and inputs used to compute the user's plan |
+| Firestore | `users/{uid}/days/{day}` | Calendar date (`YYYY-MM-DD`) |
+| Firestore | `users/{uid}/days/{day}/meals/{mealId}` | Meal type, dishes and estimated nutrition, logging time, optional photo reference |
+| Firestore | `users/{uid}/weights/{day}` | Date-keyed weight in kilograms |
+| Cloud Storage | `users/{uid}/meals/{day}/{mealId}` | Meal photo |
+
+[`firestore.rules`](firestore.rules) scope reads and writes to the authenticated owner and validate basic field shapes. [`storage.rules`](storage.rules) enforce ownership, accepted image content types, and a size limit below 10 MiB. Photo estimates are approximate, not nutrition-label measurements; never use them to identify allergens.
 
 ## Checks
 
@@ -119,3 +152,14 @@ The suite covers calorie and macro calculations, streaks crossing calendar bound
 - Configure Firebase and verify live auth, rules, storage, and photo recognition against an actual project. Photos and nutrition estimates are approximate; they do not identify allergens or hidden ingredients reliably.
 - Configure and verify RevenueCat on Play internal testing and iOS sandbox accounts. Publish the privacy policy and terms before store submission; preview prices are examples, not store offers.
 - Build and test on iOS hardware or Simulator. An iOS Home Screen widget (WidgetKit extension with App Groups) is not included.
+
+## Status
+
+| Area | Verification |
+| --- | --- |
+| Android | The debug APK and the light/dark preview flows were exercised on an Android emulator. The gallery includes the reminders sheet and Android home-screen widget. |
+| Firebase | The gallery uses sample results. Live anonymous auth, Firestore/Storage sync and rules, and AI photo estimates have not been verified against a configured project. |
+| Store billing | No live or sandbox Play Store or App Store transaction has been verified. For products, entitlements, and public SDK keys passed via `--dart-define`, see the [RevenueCat setup from PR #3](https://github.com/dan-tech-academy/calo-snap/blob/6d4d248f48ef6a5f9dcb4944b2bce21d4bb7575f/README.md#connect-revenuecat). |
+| iOS | The Flutter UI is shared, but an iOS build, device run, and store purchase have not been verified. |
+
+No repository-wide license is declared. The bundled Inter font has its own [SIL Open Font License](assets/fonts/OFL-Inter.txt).
