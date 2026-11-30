@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'design.dart';
@@ -17,6 +18,7 @@ import 'weight_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  registerInterLicense();
   final preferences = SharedPreferencesAsync();
   final store = DiaryStore(preferences, now: DateTime.now);
   runApp(
@@ -28,6 +30,13 @@ void main() {
       refreshWidget: () => updateCalorieWidget(store),
     ),
   );
+}
+
+void registerInterLicense() {
+  LicenseRegistry.addLicense(() async* {
+    final text = await rootBundle.loadString('assets/fonts/OFL-Inter.txt');
+    yield LicenseEntryWithLineBreaks(['Inter'], text);
+  });
 }
 
 class CaloSnap extends StatelessWidget {

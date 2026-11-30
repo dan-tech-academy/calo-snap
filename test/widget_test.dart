@@ -9,6 +9,7 @@ import 'package:calosnap/nutrition.dart';
 import 'package:calosnap/purchases.dart';
 import 'package:calosnap/scan_screen.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart';
@@ -86,6 +87,17 @@ class _LostPhotoPicker extends ImagePicker {
 }
 
 void main() {
+  testWidgets('the bundled Inter OFL is registered with Flutter', (_) async {
+    registerInterLicense();
+    final license = await LicenseRegistry.licenses.firstWhere(
+      (entry) => entry.packages.contains('Inter'),
+    );
+    expect(
+      license.paragraphs.map((paragraph) => paragraph.text).join(' '),
+      contains('SIL OPEN FONT LICENSE'),
+    );
+  });
+
   testWidgets('Done saves reminder edits and closes only after success', (
     tester,
   ) async {
