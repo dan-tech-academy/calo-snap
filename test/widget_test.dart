@@ -8,6 +8,7 @@ import 'package:calosnap/main.dart';
 import 'package:calosnap/nutrition.dart';
 import 'package:calosnap/purchases.dart';
 import 'package:calosnap/scan_screen.dart';
+import 'package:calosnap/weight_screen.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -202,6 +203,32 @@ void main() {
     expect(diary.apple.background, const Color(0xFFF2F2F7));
     expect(diary.apple.orange, const Color(0xFFFF9500));
     await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('Progress uses contrasting dark segment and weekday labels', (
+    tester,
+  ) async {
+    final store = _ResumeDiaryStore(_MemoryPreferences());
+    await store.completeOnboarding(const Profile());
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: appleTheme(Brightness.dark, TargetPlatform.android),
+        home: Scaffold(body: WeightScreen(store: store)),
+      ),
+    );
+    final thumb = tester.widget<DecoratedBox>(
+      find.descendant(
+        of: find.byType(AnimatedAlign),
+        matching: find.byType(DecoratedBox),
+      ),
+    );
+    expect(
+      (thumb.decoration as ShapeDecoration).color,
+      const Color(0xFF636366),
+    );
+    final day = tester.widget<Text>(find.text('Sat'));
+    expect(day.style?.color, const Color(0xFFAEAEB2));
+    expect(day.style?.fontWeight, FontWeight.w600);
   });
 
   testWidgets('shows a recovered photo even if clearing its source fails', (

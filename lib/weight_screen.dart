@@ -162,7 +162,8 @@ class _WeightScreenState extends State<WeightScreen> {
                       child: Text(
                         DateFormat('E', 'en_US').format(day),
                         textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 10, color: c.secondary),
+                        style: Theme.of(context).textTheme.labelSmall
+                            ?.copyWith(color: c.secondary),
                       ),
                     ),
                 ],

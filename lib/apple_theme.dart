@@ -38,6 +38,7 @@ class AppleColors extends ThemeExtension<AppleColors> {
   Color get elevated =>
       dark ? const Color(0xFF2C2C2E) : const Color(0xFFF2F2F7);
   Color get field => dark ? elevated : card;
+  Color get segmentThumb => dark ? const Color(0xFF636366) : card;
   Color get label => dark ? const Color(0xFFFFFFFF) : const Color(0xFF000000);
   Color get secondary =>
       dark ? const Color(0xFFAEAEB2) : const Color(0xFF636366);
@@ -383,7 +384,7 @@ class AppleSegments<T extends Object> extends StatelessWidget {
                     heightFactor: 1,
                     child: DecoratedBox(
                       decoration: ShapeDecoration(
-                        color: c.dark ? c.elevated : c.card,
+                        color: c.segmentThumb,
                         shape: AppleShape.field,
                       ),
                     ),
