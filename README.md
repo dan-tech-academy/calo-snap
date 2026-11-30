@@ -27,7 +27,7 @@ CaloSnap is a photo-first food diary. Take a meal photo, review the estimated po
 | Pip | Daily logging affects Pip’s mood; a three-day streak grows a new leaf. |
 | Weight trend | Record today's weight and browse seven-day charts in kg or lb. |
 | Reminders | Opt-in local notifications for breakfast, lunch, and dinner at times you set. Android may deliver inexact notifications later than requested. |
-| Home screen | Android and iOS calorie widgets show calories left or over. iOS offers small and medium widgets. |
+| Home screen | Android and iOS calorie widgets show calories left or over. iOS offers small and medium widgets. Android may delay updating the widget at midnight while the app is closed. |
 | Subscription preview | Monthly and yearly offers with a three-day trial preview. No charge, trial, or entitlement is created by this build. |
 
 ## Screenshots
